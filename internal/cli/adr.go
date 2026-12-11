@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 // adrSubs maps ADR subcommand aliases to canonical names.

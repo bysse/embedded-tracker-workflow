@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/version"
+	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
 func treeSum(t *testing.T, dir string) string {

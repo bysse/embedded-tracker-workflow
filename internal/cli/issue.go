@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 // statusShortcuts maps status transition verbs to target issue statuses.

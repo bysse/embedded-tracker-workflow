@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
 )
 
 func TestParseDefaultGateway(t *testing.T) {

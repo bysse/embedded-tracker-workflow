@@ -15,9 +15,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/sessions"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/version"
+	"github.com/bysse/embedded-tracker-workflow/internal/sessions"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
 //go:embed ui/*

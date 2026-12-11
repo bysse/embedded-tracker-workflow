@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/sessions"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/sessions"
 )
 
 const hookTimeout = time.Second

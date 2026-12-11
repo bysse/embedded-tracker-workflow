@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/sessions"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/sessions"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 func (s *Server) recordSessionEvent(w http.ResponseWriter, r *http.Request) {

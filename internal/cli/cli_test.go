@@ -10,7 +10,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 func TestUsageStatuses(t *testing.T) {

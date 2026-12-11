@@ -14,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/server"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/server"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 func newTestHandler(t *testing.T) http.Handler {

@@ -3,7 +3,7 @@ package main
 import (
 	"os"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/cli"
+	"github.com/bysse/embedded-tracker-workflow/internal/cli"
 )
 
 func main() {

@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/version"
+	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
 func (e *env) version(args []string) error {

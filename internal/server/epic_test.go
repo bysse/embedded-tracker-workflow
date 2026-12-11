@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 func TestEpics(t *testing.T) {

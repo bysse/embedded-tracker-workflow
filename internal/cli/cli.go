@@ -16,7 +16,7 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
 )
 
 const usage = `et - a tiny local issue tracker

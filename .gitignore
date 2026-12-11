@@ -1,9 +1,6 @@
 # Built binary
 /et
 
-# Reference checkout (ignored)
-/embark-tracker/
-
 # Local data / dev databases
 *.db
 *.db-shm

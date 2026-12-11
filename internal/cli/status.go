@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/version"
+	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
 type build struct{ version, semver string }

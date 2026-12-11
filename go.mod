@@ -1,4 +1,4 @@
-module github.com/erikbystrom/embedded-tracker-workflow
+module github.com/bysse/embedded-tracker-workflow
 
 go 1.26.0
 

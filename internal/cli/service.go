@@ -12,8 +12,8 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/server"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/server"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 const unitName = "embedded-tracker"

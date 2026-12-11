@@ -5,8 +5,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/store"
 )
 
 // projectSubs maps project subcommand aliases to canonical names.

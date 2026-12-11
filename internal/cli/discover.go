@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/erikbystrom/embedded-tracker-workflow/internal/client"
+	"github.com/bysse/embedded-tracker-workflow/internal/client"
 )
 
 // port is the default TCP port for serve, service install, and discovery.
