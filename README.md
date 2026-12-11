@@ -30,12 +30,13 @@ just update             # After rebuilding: update installed targets while keepi
 
 - **Claude Code**: installs the `et` plugin (skills, hooks, and bundled binary) and adds a short `et` section to `~/.claude/CLAUDE.md`.
 - **Antigravity**: installs the `et` plugin into `~/.gemini/config/plugins/et` (see [Antigravity](docs/install.md#antigravity)).
+- **Codex**: installs the skills and bundled binary into `~/.codex/skills/` and adds a short `et` section to `~/.codex/AGENTS.md` (skills and instructions only; no session hooks).
 
 ### Usage
 
 Once the service is running, open the web UI at <http://localhost:3700>. Alongside projects and issues, the UI shows live agent sessions—what each session is working on and which issue it is attached to—reported read-only by the plugin hooks (see [Session reporting](docs/install.md#session-reporting)).
 
-In Claude Code, drive your workflow with the installed skills (in Antigravity, omit the `et:` prefix):
+In Claude Code, drive your workflow with the installed skills (in Antigravity, omit the `et:` prefix; in Codex, use `$` instead of `/et:`, such as `$grill`):
 
 * `/et:grill <topic> [label]` — Interview the user to settle open design decisions, record domain terms in `GLOSSARY.md` and architectural decisions as ADRs, and file approved work items as issues (optionally grouped under a new epic).
 * `/et:cleanup [scope] [label]` — Review a bounded scope of code for behavior-preserving refactors and file issues for the selected improvements.

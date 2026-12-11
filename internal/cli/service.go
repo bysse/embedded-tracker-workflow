@@ -34,6 +34,8 @@ type serviceOpts struct {
 	hosts  []string // extra trusted Host names
 	// pruneDays is --prune-days for et serve; "" leaves serve's default.
 	pruneDays string
+	// updateCheck is --update-check for et serve; "" leaves serve's default.
+	updateCheck string
 }
 
 // unitFlags returns the flags that `et install` writes into the units.
@@ -55,6 +57,10 @@ func unitFlags() []flagSpec {
 			long: "prune-days", value: true, desc: "prune age in days",
 			help: "daily, delete done/closed issues not updated for this many days (0 disables; default " + strconv.Itoa(defaultPruneDays) + ")",
 		},
+		{
+			long: "update-check", value: true, desc: "update check interval",
+			help: "check GitHub for newer releases on this interval (0 disables; default " + defaultUpdateCheck + ")",
+		},
 	}, accessFlags...)
 }
 
@@ -66,10 +72,11 @@ func (o *serviceOpts) bindFlags(fs *flag.FlagSet, specs []flagSpec) *flagValues 
 		return bindFlags(fs, specs, nil)
 	}
 	vars := map[string]any{
-		"addr":       &o.addr,
-		"socket":     &o.socket,
-		"db":         &o.db,
-		"prune-days": &o.pruneDays,
+		"addr":         &o.addr,
+		"socket":       &o.socket,
+		"db":           &o.db,
+		"prune-days":   &o.pruneDays,
+		"update-check": &o.updateCheck,
 		"allow": func(v string) error {
 			o.allow = append(o.allow, v)
 			return nil
@@ -190,6 +197,11 @@ func (o *serviceOpts) validate() error {
 			return usageErr("%v", err)
 		}
 	}
+	if o.updateCheck != "" {
+		if _, err := parseUpdateCheck(o.updateCheck); err != nil {
+			return usageErr("%v", err)
+		}
+	}
 	return nil
 }
 
@@ -219,6 +231,9 @@ func (o *serviceOpts) units() (socket, service string, err error) {
 	}
 	if o.pruneDays != "" {
 		execStart = append(execStart, "--prune-days", o.pruneDays)
+	}
+	if o.updateCheck != "" {
+		execStart = append(execStart, "--update-check", systemdQuote(o.updateCheck))
 	}
 	var sb, vb strings.Builder
 	if err := socketUnitTmpl.Execute(&sb, map[string]string{"Socket": sockPath, "Addr": o.addr}); err != nil {

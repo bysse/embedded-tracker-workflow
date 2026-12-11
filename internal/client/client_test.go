@@ -130,6 +130,13 @@ func TestVersion(t *testing.T) {
 	if err != nil || v != "" {
 		t.Fatalf("Version omitted: got (%q, %v), want (\"\", nil)", v, err)
 	}
+
+	payload = `{"status":"ok","version":"2.4.0","update":{"available":true,"current":"2.4.0","latest":"2.5.0","url":"https://github.com/o/r/releases/tag/2.5.0"}}`
+	h, err := c.HealthzInfo(ctx)
+	if err != nil || h.Version != "2.4.0" || h.Update == nil || !h.Update.Available || h.Update.Latest != "2.5.0" ||
+		h.Update.URL != "https://github.com/o/r/releases/tag/2.5.0" {
+		t.Fatalf("HealthzInfo with update: got (%+v, %v)", h, err)
+	}
 }
 
 func TestUnixSocketTransport(t *testing.T) {

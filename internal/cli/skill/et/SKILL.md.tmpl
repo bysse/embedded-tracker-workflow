@@ -25,6 +25,7 @@ Issues live in projects (each identified by a short uppercase `KEY`) and are ref
   `et i done KEY-N [KEY-M ...] --commit HEAD --where "where it landed" -a {{.Agent}}`
   This adds a `fixed in <hash> <subject>` comment, updates the agents field's `where:`, and marks each issue done (use `close` instead for won't-do or duplicates). When an issue's "Done when" requires human verification (a manual check, sandbox run, or deploy), use `et i review` with the same flags instead so the user or a later session can move it to done.
 - **Follow-ups** that you notice but will not tackle now become new issues.
+- **Heavy builds and tests**: in repositories with heavy builds or slow test suites, run targeted checks while iterating, avoid unnecessary full rebuilds, and ask the user if it is worth pausing to optimize build/test times when slowness materially impacts iteration.
 - **Filing issues**: write each issue so a fresh agent can complete it without asking questions; one issue is one coherent change spanning a few files.
   Title: imperative, specific, under 70 characters, never starting with `-`.
   Body sections, in order: **Context** (why, plus decisions already made and their rationale), **What to do** (the desired behavioral outcome), **Done when** (verifiable criteria), **Files** (your best estimate; dispatch plans lanes from this), **Depends on** (refs to finish first, or "nothing"); include **Out of scope** only to fence off an obvious neighbor. Check for duplicates and file as described in `{{.Dir}}/writing-issues.md`.

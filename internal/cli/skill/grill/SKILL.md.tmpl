@@ -29,7 +29,7 @@ a single AskUserQuestion call, then wait for the reply. For each question:
 - `options`: 2-4 concrete options, placing your recommendation first with " (Recommended)" on its label; the user can always pick "Other".
 
 Any decision without clear options to enumerate, or if AskUserQuestion is unavailable,
-{{- else -}}
+{{- else if eq .Agent "antigravity" -}}
 a single ask_question call, then wait for the reply. For each question:
 
 - `question`: what is being decided and why it matters, self-contained.
@@ -37,6 +37,12 @@ a single ask_question call, then wait for the reply. For each question:
 - `is_multi_select`: false unless options can be combined.
 
 Any decision without clear options to enumerate, or if ask_question is unavailable,
+{{- else -}}
+a single `request_user_input` call if available, then wait for the reply. For each question:
+
+- present what is being decided and why it matters, with 2-4 concrete options placing your recommendation first with " (Recommended)" on it, plus room for a free-form answer.
+
+Any decision without clear options to enumerate, or if `request_user_input` is unavailable,
 {{- end}}
 is asked in plain text, still capped at four per round. Gather facts yourself and leave decisions to the user: send a subagent ({{.Quick}}) to verify a fact while continuing to ask the remaining questions.
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/bysse/embedded-tracker-workflow/internal/sessions"
 	"github.com/bysse/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 )
 
 const defaultTimeout = 30 * time.Second
@@ -154,6 +155,13 @@ func withQuery(path string, v url.Values) string {
 	return path
 }
 
+// Health describes the JSON payload returned by GET /healthz.
+type Health struct {
+	Status  string         `json:"status"`
+	Version string         `json:"version"`
+	Update  *update.Status `json:"update,omitempty"`
+}
+
 // Healthz checks server reachability and access control on GET /healthz.
 func (c *Client) Healthz(ctx context.Context) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/healthz", nil)
@@ -173,15 +181,22 @@ func (c *Client) Healthz(ctx context.Context) error {
 	return nil
 }
 
+// HealthzInfo queries GET /healthz and returns the decoded health payload.
+func (c *Client) HealthzInfo(ctx context.Context) (*Health, error) {
+	h, _, err := doPtr[Health](ctx, c, http.MethodGet, "/healthz", nil)
+	if err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
 // Version queries GET /healthz and returns the reported server version string.
 func (c *Client) Version(ctx context.Context) (string, error) {
-	var health struct {
-		Version string `json:"version"`
-	}
-	if _, err := c.do(ctx, http.MethodGet, "/healthz", nil, &health); err != nil {
+	h, err := c.HealthzInfo(ctx)
+	if err != nil {
 		return "", err
 	}
-	return health.Version, nil
+	return h.Version, nil
 }
 
 // ListProjects returns all projects along with the raw JSON response body.

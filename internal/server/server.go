@@ -17,6 +17,7 @@ import (
 
 	"github.com/bysse/embedded-tracker-workflow/internal/sessions"
 	"github.com/bysse/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
@@ -30,10 +31,21 @@ const (
 
 // Server holds dependencies for the HTTP API handlers and middleware.
 type Server struct {
-	store    *store.Store
-	sessions *sessions.Registry
-	allow    []netip.Prefix
-	log      *log.Logger
+	store       *store.Store
+	sessions    *sessions.Registry
+	allow       []netip.Prefix
+	log         *log.Logger
+	updateCheck func() *update.Status
+}
+
+// Option configures optional Server behavior.
+type Option func(*Server)
+
+// WithUpdateCheck attaches a callback that supplies update status to /healthz.
+func WithUpdateCheck(fn func() *update.Status) Option {
+	return func(s *Server) {
+		s.updateCheck = fn
+	}
 }
 
 // New constructs an http.Handler for the tracker API and web UI.
@@ -42,7 +54,7 @@ type Server struct {
 // rules, and browser cross-origin protections; requests arriving over a Unix
 // domain socket (marked via ConnContext) bypass the IP allowlist and Host
 // check and rely on socket filesystem permissions instead.
-func New(s *store.Store, allow []netip.Prefix, hosts []string, logger *log.Logger) http.Handler {
+func New(s *store.Store, allow []netip.Prefix, hosts []string, logger *log.Logger, opts ...Option) http.Handler {
 	if logger == nil {
 		logger = log.Default()
 	}
@@ -52,13 +64,26 @@ func New(s *store.Store, allow []netip.Prefix, hosts []string, logger *log.Logge
 		allow:    allow,
 		log:      logger,
 	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(srv)
+		}
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{
-			"status":  "ok",
-			"version": version.Current().String(),
-		})
+		resp := struct {
+			Status  string         `json:"status"`
+			Version string         `json:"version"`
+			Update  *update.Status `json:"update,omitempty"`
+		}{
+			Status:  "ok",
+			Version: version.Current().String(),
+		}
+		if srv.updateCheck != nil {
+			resp.Update = srv.updateCheck()
+		}
+		writeJSON(w, http.StatusOK, resp)
 	})
 
 	mux.HandleFunc("GET /projects", srv.listProjects)

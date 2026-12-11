@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
@@ -88,11 +89,22 @@ func (e *env) statusRows(self build) []statusRow {
 		rows = append(rows, r)
 	}
 
-	rows = append(rows, e.serverRow(self))
+	srvRow, upd := e.serverRow(self)
+	rows = append(rows, srvRow)
+	if upd != nil && upd.Available {
+		rows = append(rows, statusRow{
+			name:   "update",
+			state:  upd.Latest + " available",
+			detail: upd.URL,
+		})
+	}
 
 	for _, a := range agents {
 		p := a.plugin()
 		name := a.name + " plugin"
+		if p.flatSkills {
+			name = a.name + " skills"
+		}
 		switch {
 		case p.installed():
 			rows = append(rows, pluginRow(name, p, self))
@@ -102,8 +114,11 @@ func (e *env) statusRows(self build) []statusRow {
 			rows = append(rows, statusRow{name: name, state: "not installed"})
 			continue
 		}
-		if a.name == "Claude Code" {
-			rows = append(rows, claudeMDRow(defaultClaudeMD()))
+		switch a.name {
+		case "Claude Code":
+			rows = append(rows, instructionsRow("Claude Code instructions", defaultClaudeMD()))
+		case "Codex":
+			rows = append(rows, instructionsRow("Codex instructions", defaultCodexAGENTS()))
 		}
 	}
 	return rows
@@ -114,23 +129,23 @@ func unitState(unit string) string {
 	return cmp.Or(strings.TrimSpace(string(out)), "unknown")
 }
 
-func (e *env) serverRow(self build) statusRow {
+func (e *env) serverRow(self build) (statusRow, *update.Status) {
 	cf := &clientFlags{url: os.Getenv("TRACKER_URL")}
 	c, err := cf.client(e.ctx)
 	if err != nil {
-		return statusRow{name: "server", state: "not found"}
+		return statusRow{name: "server", state: "not found"}, nil
 	}
-	v, err := c.Version(e.ctx)
+	h, err := c.HealthzInfo(e.ctx)
 	if err != nil {
-		return statusRow{name: "server", state: "unhealthy", detail: err.Error()}
+		return statusRow{name: "server", state: "unhealthy", detail: err.Error()}, nil
 	}
 	r := statusRow{name: "server", detail: cf.url}
-	if v == "" {
+	if h.Version == "" {
 		r.state, r.stale = "stale: older than et version", true
-		return r
+		return r, h.Update
 	}
-	r.state, r.stale = compareVersion(v, self.version)
-	return r
+	r.state, r.stale = compareVersion(h.Version, self.version)
+	return r, h.Update
 }
 
 func binRow(name, path string, self build) statusRow {
@@ -168,8 +183,8 @@ func pluginRow(name string, p agentPlugin, self build) statusRow {
 	return r
 }
 
-func claudeMDRow(file string) statusRow {
-	r := statusRow{name: "Claude Code instructions", detail: file}
+func instructionsRow(name, file string) statusRow {
+	r := statusRow{name: name, detail: file}
 	b, err := os.ReadFile(file)
 	if err != nil && !os.IsNotExist(err) {
 		r.state, r.stale = "unreadable", true

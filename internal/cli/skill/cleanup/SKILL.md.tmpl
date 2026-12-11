@@ -20,9 +20,11 @@ An optional **label** (`{{.Slash}}cleanup [scope] [label]`) applies to every iss
 
 ## 2. Review
 
-Read the project's settings once (`et` skill): its notes, glossary, and list of ADRs. Partition the files by package into at most 4 groups and launch one read-only subagent per group in a single turn, with no worktree, {{.Low}}. Pass each subagent: "Follow `{{.Dir}}/review.md`", its assigned files, any git range, and the **digest** for those files—the project's notes, the glossary terms they touch, and the relevant ADRs (ref or path, and title).
+Read the project's settings once (`et` skill): its notes, glossary, and list of ADRs. Partition the files by package into at most 4 groups and launch one read-only subagent per group in a single turn, with no worktree, {{if eq .Agent "codex"}}using {{end}}{{.Low}}. Pass each subagent: "Follow `{{.Dir}}/review.md`", its assigned files, any git range, and the **digest** for those files—the project's notes, the glossary terms they touch, and the relevant ADRs (ref or path, and title).
 
 In parallel, list open issues (`et i ls KEY`) to recognize findings that are already tracked.
+
+When working in repositories with heavy builds or slow test suites, keep any verification checks targeted while iterating, avoid unnecessary full rebuilds, and ask the user if it is worth pausing to optimize build/test times when slowness materially impacts iteration.
 
 ## 3. Triage with the user
 

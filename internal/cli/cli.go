@@ -23,7 +23,7 @@ const usage = `et - a tiny local issue tracker
 
 Server:
   et serve [--addr 0.0.0.0:3700] [-s|--socket PATH] [-d|--db PATH] [--allow CIDR,...]
-           [--host NAME,...] [--prune-days 90]
+           [--host NAME,...] [--prune-days 90] [--update-check 24h]
     Serves on TCP and on a unix socket (default $XDG_RUNTIME_DIR/embedded-tracker/
     tracker.sock, or /tmp/embedded-tracker-<uid>/tracker.sock). Pass "" to disable either.
     The database defaults to $TRACKER_DB, else $XDG_DATA_HOME (else
@@ -35,6 +35,8 @@ Server:
     serves the sockets it's given and ignores --addr/--socket.
     At startup and daily it prunes done/closed issues not updated for
     --prune-days days (0 disables), like 'et issue prune'.
+    Checks GitHub for newer releases on --update-check (0 disables) and
+    reports availability via /healthz, the web UI, 'et version', and 'et status'.
 
 Setup:
   et install [service|agents] [-p|--prefix ~/.local] [service flags] [--sandbox-bin sandbox]
@@ -42,13 +44,15 @@ Setup:
     service: copies et to PREFIX/bin, installs or updates the
     socket-activated systemd user service (restarts keep the socket) and
     registers the socket with the sandbox launcher, if it's on PATH.
-    agents (takes no flags): the skills, instructions and session hooks for
-    each agent found: Claude Code (~/.claude or claude on PATH) and
-    Antigravity (~/.gemini or agy on PATH), each with a copy of et.
+    agents (takes no flags): the skills, instructions and session hooks (where
+    supported) for each agent found: Claude Code (~/.claude or claude on PATH),
+    Antigravity (~/.gemini or agy on PATH), and Codex (~/.codex or codex on
+    PATH, skills and AGENTS.md only), each with a copy of et.
     The prefix and service flags are saved in ~/.config/embedded-tracker/
     install.json; a re-run changes only the flags given. Service flags:
       [--addr 0.0.0.0:3700] [-s|--socket PATH] [-d|--db PATH]
       [--allow CIDR,...] [--host NAME,...] [--prune-days 90]
+      [--update-check 24h]
   et uninstall [service|agents]
     Removes them (with no target, both). Keeps et in PREFIX/bin, the
     database and the saved settings.

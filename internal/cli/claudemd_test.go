@@ -10,48 +10,52 @@ import (
 )
 
 func TestClaudeMD(t *testing.T) {
-	file := filepath.Join(t.TempDir(), ".claude", "CLAUDE.md")
-	var out bytes.Buffer
-	e := &env{stdout: &out}
-	read := func() string { b, _ := os.ReadFile(file); return string(b) }
+	for _, rel := range []string{filepath.Join(".claude", "CLAUDE.md"), filepath.Join(".codex", "AGENTS.md")} {
+		t.Run(rel, func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), rel)
+			var out bytes.Buffer
+			e := &env{stdout: &out}
+			read := func() string { b, _ := os.ReadFile(file); return string(b) }
 
-	// Into a missing file, then again: unchanged.
-	if err := e.claudeMDInstall(file); err != nil {
-		t.Fatal(err)
-	}
-	first := read()
-	if !strings.HasPrefix(first, claudeMDBegin+"\n## Issue tracking") || !strings.HasSuffix(first, claudeMDEnd+"\n") {
-		t.Errorf("fresh file:\n%s", first)
-	}
-	e.claudeMDInstall(file)
-	if read() != first {
-		t.Error("re-install changed the file")
-	}
+			// Into a missing file, then again: unchanged.
+			if err := e.claudeMDInstall(file); err != nil {
+				t.Fatal(err)
+			}
+			first := read()
+			if !strings.HasPrefix(first, claudeMDBegin+"\n## Issue tracking") || !strings.HasSuffix(first, claudeMDEnd+"\n") {
+				t.Errorf("fresh file:\n%s", first)
+			}
+			e.claudeMDInstall(file)
+			if read() != first {
+				t.Error("re-install changed the file")
+			}
 
-	// Next to existing content: appended after a blank line, replaced in
-	// place when stale, and removed cleanly.
-	os.WriteFile(file, []byte("# Mine\n\nkeep this\n"), 0o644)
-	e.claudeMDInstall(file)
-	if got := read(); !strings.HasPrefix(got, "# Mine\n\nkeep this\n\n"+claudeMDBegin) {
-		t.Errorf("appended:\n%s", got)
-	}
-	stale := "# Mine\n\n" + claudeMDBegin + "\nold\n" + claudeMDEnd + "\n\n# After\n"
-	os.WriteFile(file, []byte(stale), 0o644)
-	e.claudeMDInstall(file)
-	if got := read(); strings.Contains(got, "old\n") || !strings.HasSuffix(got, claudeMDEnd+"\n\n# After\n") {
-		t.Errorf("replaced:\n%s", got)
-	}
-	e.claudeMDUninstall(file)
-	if got := read(); got != "# Mine\n\n# After\n" {
-		t.Errorf("removed: %q", got)
-	}
-	want := "added the et instructions to " + file + "\n" +
-		file + " is up to date\n" +
-		"added the et instructions to " + file + "\n" +
-		"updated the et instructions in " + file + "\n" +
-		"removed the et instructions from " + file + "\n"
-	if out.String() != want {
-		t.Errorf("output:\n%s\nwant:\n%s", out.String(), want)
+			// Next to existing content: appended after a blank line, replaced in
+			// place when stale, and removed cleanly.
+			os.WriteFile(file, []byte("# Mine\n\nkeep this\n"), 0o644)
+			e.claudeMDInstall(file)
+			if got := read(); !strings.HasPrefix(got, "# Mine\n\nkeep this\n\n"+claudeMDBegin) {
+				t.Errorf("appended:\n%s", got)
+			}
+			stale := "# Mine\n\n" + claudeMDBegin + "\nold\n" + claudeMDEnd + "\n\n# After\n"
+			os.WriteFile(file, []byte(stale), 0o644)
+			e.claudeMDInstall(file)
+			if got := read(); strings.Contains(got, "old\n") || !strings.HasSuffix(got, claudeMDEnd+"\n\n# After\n") {
+				t.Errorf("replaced:\n%s", got)
+			}
+			e.claudeMDUninstall(file)
+			if got := read(); got != "# Mine\n\n# After\n" {
+				t.Errorf("removed: %q", got)
+			}
+			want := "added the et instructions to " + file + "\n" +
+				file + " is up to date\n" +
+				"added the et instructions to " + file + "\n" +
+				"updated the et instructions in " + file + "\n" +
+				"removed the et instructions from " + file + "\n"
+			if out.String() != want {
+				t.Errorf("output:\n%s\nwant:\n%s", out.String(), want)
+			}
+		})
 	}
 }
 

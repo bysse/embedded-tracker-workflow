@@ -27,7 +27,7 @@ Group them into buckets:
 
 ## 2. Check the rest
 
-Inspect only the named, touched, gone, and unknown buckets. Batch up to roughly 4 issues per subagent, launched together in one turn, read-only, no worktree, {{.Low}}. Pass each subagent: "Follow `{{.Dir}}/check.md`", followed per issue by its `et i show` output, its triage line, and `git log --stat <since>..HEAD -- <its files>` (or `git show --stat` for named commits). If only a single issue needs checking, check it yourself.
+Inspect only the named, touched, gone, and unknown buckets. Batch up to roughly 4 issues per subagent, launched together in one turn, read-only, no worktree, {{if eq .Agent "codex"}}using {{end}}{{.Low}}. Pass each subagent: "Follow `{{.Dir}}/check.md`", followed per issue by its `et i show` output, its triage line, and `git log --stat <since>..HEAD -- <its files>` (or `git show --stat` for named commits). If only a single issue needs checking, check it yourself.
 
 ## 3. Decide with the user
 

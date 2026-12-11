@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,6 +67,12 @@ func TestStatus(t *testing.T) {
 
 	ag := antigravityPlugin()
 	writeFile(t, filepath.Join(ag.root, ag.manifest), `{"name": "et", "version": "0.0.0-1"}`)
+	codex := codexPlugin()
+	writeFile(t, filepath.Join(codex.root, codex.manifest), `{"name": "et", "version": "`+self.semver+`"}`)
+	if err := copyFile(exe, codex.bin(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, defaultCodexAGENTS(), claudeMDBegin+"\n"+claudeMDSnippet+claudeMDEnd+"\n")
 	writeFile(t, filepath.Join(defaultPrefix(), "bin", "et"), "#!/bin/sh\n")
 
 	before := treeSum(t, home)
@@ -86,6 +94,8 @@ func TestStatus(t *testing.T) {
 		"Claude Code plugin":       {"current", false},
 		"Claude Code instructions": {"stale", true},
 		"Antigravity plugin":       {"stale", true},
+		"Codex skills":             {"current", false},
+		"Codex instructions":       {"current", false},
 	} {
 		r, ok := got[name]
 		if !ok {
@@ -135,7 +145,43 @@ func TestStatus(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(os.Getenv("HOME"), ".config"))
 	code, out, _ = runCLI(t, "", "status")
-	if code != 0 || !strings.Contains(out, "Antigravity plugin  not installed") || strings.Contains(out, "differ") {
+	if code != 0 || !strings.Contains(out, "Antigravity plugin  not installed") || !strings.Contains(out, "Codex skills") || strings.Contains(out, "differ") {
 		t.Errorf("empty home: exit %d\n%s", code, out)
+	}
+
+	upd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok","version":"v1.0.0","update":{"available":true,"current":"v1.0.0","latest":"v1.2.0","url":"https://github.com/o/r/releases/tag/v1.2.0"}}`))
+	}))
+	defer upd.Close()
+	t.Setenv("TRACKER_URL", upd.URL)
+	code, out, _ = runCLI(t, "", "status")
+	if code != 0 || !strings.Contains(out, "update") || !strings.Contains(out, "v1.2.0 available") ||
+		!strings.Contains(out, "https://github.com/o/r/releases/tag/v1.2.0") || strings.Contains(out, "differ") {
+		t.Errorf("status with update: exit %d\n%s", code, out)
+	}
+}
+
+func TestStatusCodexStale(t *testing.T) {
+	startTestServer(t)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("PATH", "")
+
+	codex := codexPlugin()
+	writeFile(t, filepath.Join(codex.root, codex.manifest), `{"name": "et", "version": "0.0.0-1"}`)
+	writeFile(t, codex.bin(), "not-a-binary")
+
+	e := &env{stdout: io.Discard, stderr: io.Discard, ctx: context.Background()}
+	rows := e.statusRows(build{version: "abc1234 (2026-12-01)", semver: "0.0.0-20261201000000-abc1234abcde"})
+	got := map[string]statusRow{}
+	for _, r := range rows {
+		got[r.name] = r
+	}
+	if r := got["Codex skills"]; r.state != "stale" || !r.stale || !strings.Contains(r.detail, "manifest 0.0.0-1") || !strings.Contains(r.detail, "et unreadable") {
+		t.Errorf("Codex skills row = %+v", r)
+	}
+	if r := got["Codex instructions"]; r.state != "missing" || !r.stale || r.detail != defaultCodexAGENTS() {
+		t.Errorf("Codex instructions row = %+v", r)
 	}
 }

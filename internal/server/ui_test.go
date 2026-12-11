@@ -216,14 +216,16 @@ func TestUIVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(html), `id="version"`) {
-		t.Error(`index.html lacks id="version"`)
+	for _, s := range []string{`id="version"`, `id="update-link"`, `target="_blank"`, `rel="noopener"`} {
+		if !strings.Contains(string(html), s) {
+			t.Errorf("index.html lacks %s", s)
+		}
 	}
 	js, err := uiFS.ReadFile("ui/app.js")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{`api("GET", "/healthz")`, "loadDetail(), loadVersion()]"} {
+	for _, s := range []string{`api("GET", "/healthz")`, "loadDetail(), loadVersion()]", `$("update-link")`, "u.available"} {
 		if !strings.Contains(string(js), s) {
 			t.Errorf("app.js lacks %s", s)
 		}

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 	"github.com/bysse/embedded-tracker-workflow/internal/version"
 )
 
@@ -28,13 +29,23 @@ func (e *env) version(args []string) error {
 		fmt.Fprintln(e.stdout, "server  not found")
 		return nil
 	}
-	v, err := c.Version(e.ctx)
+	h, err := c.HealthzInfo(e.ctx)
 	if err != nil {
 		fmt.Fprintf(e.stdout, "server  %v\n", err)
 		return nil
 	}
-	fmt.Fprintf(e.stdout, "server  %s at %s\n", cmp.Or(v, "unknown (older than et version)"), cf.url)
+	fmt.Fprintf(e.stdout, "server  %s at %s\n", cmp.Or(h.Version, "unknown (older than et version)"), cf.url)
+	if h.Update != nil && h.Update.Available {
+		fmt.Fprintln(e.stdout, formatUpdateNotice(h.Update))
+	}
 	return nil
+}
+
+func formatUpdateNotice(u *update.Status) string {
+	if u.URL != "" {
+		return fmt.Sprintf("update  %s available (%s)", u.Latest, u.URL)
+	}
+	return fmt.Sprintf("update  %s available", u.Latest)
 }
 
 // currentSemver returns a semver string suitable for plugin manifests.

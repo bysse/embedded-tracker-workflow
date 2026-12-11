@@ -47,7 +47,9 @@ func TestSkills(t *testing.T) {
 	tempHome(t)
 	ref := regexp.MustCompile("`(~/[^`]+)`")
 	claudeOnly := regexp.MustCompile(`AskUserQuestion|SendMessage|isolation:|effort:|\.claude/|haiku|-a claude|/et:`)
-	for _, p := range []agentPlugin{claudePlugin(), antigravityPlugin()} {
+	antigravityOnly := regexp.MustCompile(`ask_question|send_message|\.gemini/|flash|-a antigravity`)
+	codexOnly := regexp.MustCompile(`request_user_input|send_input|\.codex/|-a codex|\$dispatch|\$grill|\$cleanup|\$groom`)
+	for _, p := range []agentPlugin{claudePlugin(), antigravityPlugin(), codexPlugin()} {
 		installed := map[string]bool{tildePath(p.bin()): true}
 		rendered := map[string]string{}
 		for _, name := range skillNames {
@@ -78,8 +80,14 @@ func TestSkills(t *testing.T) {
 					t.Errorf("%s %s points at %s, which isn't installed", p.agent, file, m[1])
 				}
 			}
-			if m := claudeOnly.FindString(s); p.agent == "antigravity" && m != "" {
-				t.Errorf("antigravity %s mentions %q", file, m)
+			if m := claudeOnly.FindString(s); p.agent != "claude" && m != "" {
+				t.Errorf("%s %s mentions %q", p.agent, file, m)
+			}
+			if m := antigravityOnly.FindString(s); p.agent != "antigravity" && m != "" {
+				t.Errorf("%s %s mentions %q", p.agent, file, m)
+			}
+			if m := codexOnly.FindString(s); p.agent != "codex" && m != "" {
+				t.Errorf("%s %s mentions %q", p.agent, file, m)
 			}
 		}
 		dir := tildePath(p.skillsDir())
@@ -93,7 +101,7 @@ func TestSkills(t *testing.T) {
 				t.Errorf("%s %s lacks %s", p.agent, file, want)
 			}
 		}
-		slash := map[string]string{"claude": "`/et:dispatch`", "antigravity": "`/dispatch`"}[p.agent]
+		slash := map[string]string{"claude": "`/et:dispatch`", "antigravity": "`/dispatch`", "codex": "`$dispatch`"}[p.agent]
 		if !strings.Contains(rendered["grill/SKILL.md"], slash) {
 			t.Errorf("%s grill doesn't name dispatch as %s", p.agent, slash)
 		}
@@ -107,7 +115,12 @@ func TestSkills(t *testing.T) {
 		// Skills that fan out name a cheaper model or a lower effort for
 		// their subagents, so they don't all run as the session does.
 		for _, f := range []string{"dispatch/SKILL.md", "cleanup/SKILL.md", "grill/SKILL.md", "groom/SKILL.md"} {
-			if s := rendered[f]; !strings.Contains(s, "`model: \"") && !strings.Contains(s, "`effort: \"") {
+			s := rendered[f]
+			hasTier := strings.Contains(s, "`model: \"") || strings.Contains(s, "`effort: \"")
+			if p.agent == "codex" {
+				hasTier = strings.Contains(s, "smaller/faster model") || strings.Contains(s, "lightweight, fast model")
+			}
+			if !hasTier {
 				t.Errorf("%s %s names neither a model nor an effort for its subagents", p.agent, f)
 			}
 		}
@@ -140,7 +153,7 @@ func TestPluginInstall(t *testing.T) {
 	src := filepath.Join(home, "et-src")
 	writeFile(t, src, "binary")
 	e := &env{stdout: io.Discard}
-	for _, p := range []agentPlugin{claudePlugin(), antigravityPlugin()} {
+	for _, p := range []agentPlugin{claudePlugin(), antigravityPlugin(), codexPlugin()} {
 		if err := e.pluginInstall(p, src); err != nil {
 			t.Fatal(err)
 		}
@@ -149,13 +162,15 @@ func TestPluginInstall(t *testing.T) {
 			manifest.Name != "et" || manifest.Version != currentSemver() {
 			t.Errorf("%s manifest: %v %+v", p.agent, err, manifest)
 		}
-		for _, cmd := range hookCommands(t, p) {
-			// Claude Code expands the root in the command; Antigravity runs
-			// it from the root.
-			cmd = strings.ReplaceAll(cmd, `"${CLAUDE_PLUGIN_ROOT}/`, `"`)
-			bin := strings.Trim(strings.Fields(cmd)[0], `"`)
-			if b, _ := os.ReadFile(filepath.Join(p.root, bin)); string(b) != "binary" || !strings.Contains(cmd, " __hook") {
-				t.Errorf("%s hook %q doesn't run the plugin's et __hook", p.agent, cmd)
+		if p.agent != "codex" {
+			for _, cmd := range hookCommands(t, p) {
+				// Claude Code expands the root in the command; Antigravity runs
+				// it from the root.
+				cmd = strings.ReplaceAll(cmd, `"${CLAUDE_PLUGIN_ROOT}/`, `"`)
+				bin := strings.Trim(strings.Fields(cmd)[0], `"`)
+				if b, _ := os.ReadFile(filepath.Join(p.root, bin)); string(b) != "binary" || !strings.Contains(cmd, " __hook") {
+					t.Errorf("%s hook %q doesn't run the plugin's et __hook", p.agent, cmd)
+				}
 			}
 		}
 		for _, name := range skillNames {
@@ -171,17 +186,43 @@ func TestPluginInstall(t *testing.T) {
 			t.Errorf("%s rules/AGENTS.md:\n%s", p.agent, b)
 		}
 
-		stale := filepath.Join(p.skillsDir(), "old", "SKILL.md")
-		writeFile(t, stale, "old")
-		if err := e.pluginInstall(p, src); err != nil {
-			t.Fatal(err)
-		}
-		if fileExists(stale) {
-			t.Errorf("%s: reinstall kept a stale skill", p.agent)
-		}
-
-		if err := e.pluginUninstall(p); err != nil || fileExists(p.root) {
-			t.Errorf("%s: uninstall: %v, left %v", p.agent, err, fileExists(p.root))
+		if p.flatSkills {
+			unrelated := filepath.Join(p.skillsDir(), "mine", "SKILL.md")
+			staleInEt := filepath.Join(p.root, "stale.md")
+			staleInGrill := filepath.Join(p.skillsDir(), "grill", "stale.md")
+			writeFile(t, unrelated, "keep me")
+			writeFile(t, staleInEt, "old")
+			writeFile(t, staleInGrill, "old")
+			if err := e.pluginInstall(p, src); err != nil {
+				t.Fatal(err)
+			}
+			if !fileExists(unrelated) || fileExists(staleInEt) || fileExists(staleInGrill) {
+				t.Errorf("%s reinstall: unrelated=%v staleInEt=%v staleInGrill=%v", p.agent,
+					fileExists(unrelated), fileExists(staleInEt), fileExists(staleInGrill))
+			}
+			if err := e.pluginUninstall(p); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range skillNames {
+				if fileExists(filepath.Join(p.skillsDir(), name)) {
+					t.Errorf("%s: uninstall left %s", p.agent, name)
+				}
+			}
+			if !fileExists(unrelated) {
+				t.Errorf("%s: uninstall removed unrelated user skill", p.agent)
+			}
+		} else {
+			stale := filepath.Join(p.skillsDir(), "old", "SKILL.md")
+			writeFile(t, stale, "old")
+			if err := e.pluginInstall(p, src); err != nil {
+				t.Fatal(err)
+			}
+			if fileExists(stale) {
+				t.Errorf("%s: reinstall kept a stale skill", p.agent)
+			}
+			if err := e.pluginUninstall(p); err != nil || fileExists(p.root) {
+				t.Errorf("%s: uninstall: %v, left %v", p.agent, err, fileExists(p.root))
+			}
 		}
 		writeFile(t, filepath.Join(p.root, p.manifest), `{"name": "et"}`)
 		if err := e.pluginUninstall(p); err == nil {

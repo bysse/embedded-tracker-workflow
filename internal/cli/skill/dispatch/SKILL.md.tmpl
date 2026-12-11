@@ -10,15 +10,17 @@ Work through a repository's open et issues in **batches** of parallel implemente
 
 The `et` skill documents the tracker commands and how to locate the project (binary: `{{.Bin}}`). Point subagents to their brief files rather than reading them into your own context. {{if eq .Agent "claude" -}}
 Subagents run on the session's model at reduced effort: implementers use `effort: "medium"`, reviewers use `effort: "low"`.
-{{- else -}}
+{{- else if eq .Agent "antigravity" -}}
 Implementers run on the session's model; reviewers use a lighter model: {{.Low}}.
+{{- else -}}
+Implementers run on the session's model; reviewers use {{.Low}}.
 {{- end}}
 
 ## 1. Prepare
 
 - Record the **home branch**: `git branch --show-current`.
 - Ensure the working tree is clean aside from agent worktrees; if not, ask the user before proceeding.
-- Locate the repository's checks (justfile, Makefile, package.json, CI config) and run them. If the baseline fails, stop and report: a red baseline makes branch reviews ambiguous.
+- Locate the repository's checks (justfile, Makefile, package.json, CI config) and run them. If the baseline fails, stop and report: a red baseline makes branch reviews ambiguous. Note whether builds or tests are heavy (e.g. large Rust/C++/Go/monorepo builds or slow integration suites); if they are noticeably slow or strain local compute resources, pause and ask the user whether to focus on optimizing build/test times (filing or prioritizing that work) before continuing with more issues.
 - Read the project's settings once (`et` skill): its notes, glossary, and list of ADRs. Every subagent prompt below includes the **digest** for its lane—the project's notes, relevant glossary terms, and ADRs touching that lane (ref or path, plus title)—so subagents do not each reread everything.
 
 ## 2. Plan a batch
@@ -28,7 +30,7 @@ Implementers run on the session's model; reviewers use a lighter model: {{.Low}}
 - Determine each remaining issue's **lane**—the set of files it will modify—by inspecting the codebase.
 - Lanes within a batch must never overlap: assign issues sharing a file to the same implementer, or defer one to a later batch. Shared append targets (such as README or usage text) count as overlaps.
 - An interface change (function signature, type, CLI flag) affects lanes that call or reference it even if file paths are disjoint: schedule it in an earlier batch or assign it to the same implementer as its callers.
-- Cap each batch at 4 implementers. Share the batch plan briefly with the user and proceed.
+- Cap each batch at 4 implementers. When builds or tests are resource-heavy, running full builds/tests concurrently across worktrees can exhaust local CPU, RAM, or disk I/O: cap parallelism down to 1–2 implementers (or serialize heavy test runs), have implementers run targeted checks, and prefer running the full test suite once after merging a batch rather than concurrently in every worktree. Share the batch plan briefly with the user and proceed.
 
 ## 3. Dispatch implementers
 
@@ -42,10 +44,10 @@ Create a worktree for each implementer first: once per repository, run `grep -qx
 
 Process each implementer as soon as it reports completion.
 
-1. **Review**: start a reviewer subagent with no worktree, {{.Low}}: "Follow `{{.Dir}}/review.md`", plus refs, base, branch, lane, and digest. It replies with `MERGE` or `FIX FIRST`. For small diffs (under roughly 40 changed lines, green checks, and no ADR-governed files), review `git diff` yourself instead.
-2. **Decide**: you have final authority. Send blockers you agree with back to the implementer via {{if eq .Agent "claude"}}SendMessage{{else}}send_message{{end}} and re-review once fixed. File worthwhile non-blocking suggestions as follow-ups.
+1. **Review**: start a reviewer subagent with no worktree, {{if eq .Agent "codex"}}using {{end}}{{.Low}}: "Follow `{{.Dir}}/review.md`", plus refs, base, branch, lane, and digest. It replies with `MERGE` or `FIX FIRST`. For small diffs (under roughly 40 changed lines, green checks, and no ADR-governed files), review `git diff` yourself instead.
+2. **Decide**: you have final authority. Send blockers you agree with back to the implementer via {{if eq .Agent "claude"}}SendMessage{{else if eq .Agent "antigravity"}}send_message{{else}}send_input{{end}} and re-review once fixed. File worthwhile non-blocking suggestions as follow-ups.
 3. **Merge**: squash-merge single-issue branches, or cherry-pick one commit per issue.
-4. **Check**: run the full check suite after every merge and resolve any breakage yourself in a small commit (never citing refs in the commit message).
+4. **Check**: run the full check suite after every merge—or once after merging a batch when the full suite is resource-heavy—and resolve any breakage yourself in a small commit (never citing refs in the commit message). If subagents report unexpectedly slow or resource-intensive builds/tests, throttle concurrency or pause and ask the user whether to optimize build/test times before continuing.
 5. **Close**: run `et i done REF... --commit <merged hash> -a {{.Agent}}` to comment the commit hash on each issue and mark it done (or `et i review` with the same flags when "Done when" requires human verification).
 6. **Clean up** only artifacts created by this run: the worktree (`git worktree remove`), the named branch{{- if eq .Agent "claude"}} and its `worktree-agent-*` branch{{- end}} (`git branch -D`, because squashes are not ancestors), and any scratch files. Leave the user's own worktrees untouched.
 

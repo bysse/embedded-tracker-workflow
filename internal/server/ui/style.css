@@ -97,6 +97,16 @@ header {
   margin-right: 6px;
 }
 .version { margin-left: -6px; white-space: nowrap; }
+.update-pill {
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.update-pill:hover { background: var(--sel); }
 #project { min-width: 0; max-width: 60vw; }
 #new-project { margin-left: auto; }
 

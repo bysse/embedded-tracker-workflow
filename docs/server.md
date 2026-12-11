@@ -14,8 +14,11 @@ et serve       # Listens on TCP 0.0.0.0:3700 + unix socket; DB at ~/.local/share
 | `--allow` | `TRACKER_ALLOW` | none (appends to the built-in allowlist below) |
 | `--host` | `TRACKER_HOSTS` | none (appends trusted `Host` names; see below) |
 | `--prune-days` | `TRACKER_PRUNE_DAYS` | `90` (`0` disables automatic pruning) |
+| `--update-check` | `TRACKER_UPDATE_CHECK` | `24h` (`0` disables periodic GitHub update checks) |
 
 At startup and once every 24 hours, the server prunes `done` and `closed` issues whose last update is older than `--prune-days` days (along with their comments), logging each deletion. Adding a comment counts as an update. A project's highest-numbered issue is always preserved so refs are never reused, and ADRs are never pruned. `et i prune` triggers the same cleanup on demand (`-n` for dry run). Pass `--prune-days` to `et install` to configure the installed service.
+
+When `--update-check` is non-zero, the server checks GitHub (`bysse/embedded-tracker-workflow`) at startup and on that interval for a newer release (falling back to the latest commit on `main` if no releases are published). Update availability is exposed in `/healthz` (`update`), shown as a link in the web UI header, and printed by `et version` and `et status`. Pass `--update-check` to `et install` to configure the installed service.
 
 The server uses no secrets or auth tokens. Instead, the TCP listener responds only to clients whose source IP matches the allowlist and returns `403` to all others. Built-in allowed ranges:
 
@@ -38,7 +41,7 @@ Because local browsers can reach the TCP port, two browser-origin protections gu
 T=${TRACKER_URL:-http://127.0.0.1:3700}
 # Or over the unix socket: curl --unix-socket /path/to/tracker.sock http://x/projects
 
-curl $T/healthz                                          # {"status":"ok","version":"89f34d8 (2026-11-26)"}
+curl $T/healthz                                          # {"status":"ok","version":"89f34d8 (2026-11-26)","update":{...}}
 curl $T/projects
 curl $T/projects -d '{"key":"ET","name":"Embedded Tracker","description":""}'
 curl $T/projects/ET

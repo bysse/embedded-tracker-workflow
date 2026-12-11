@@ -124,7 +124,7 @@ func TestCompletions(t *testing.T) {
 		{[]string{"p", "show", ""}, []string{"ET"}, nil},
 		{[]string{"p", "add", ""}, nil, []string{"ET"}},
 		{[]string{"install", ""}, []string{"service", "agents"}, nil},
-		{[]string{"install", "--"}, []string{"--prefix", "--addr", "--socket", "--db", "--allow", "--host", "--sandbox-bin"}, nil},
+		{[]string{"install", "--"}, []string{"--prefix", "--addr", "--socket", "--db", "--allow", "--host", "--update-check", "--sandbox-bin"}, nil},
 		{[]string{"install", "service", "--"}, []string{"--prefix", "--addr", "--db"}, nil},
 		{[]string{"install", "service", "--db", ""}, []string{fileCompletion}, nil},
 		{[]string{"install", "agents", "--"}, nil, []string{"--prefix", "--addr"}},

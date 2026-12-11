@@ -19,13 +19,14 @@ import (
 var pluginFS embed.FS
 
 // agentPlugin is et's plugin for one agent, in directory root: the files
-// under plugin/AGENT, the skills in root/skills and a copy of et in
+// under plugin/AGENT, the skills in skillsDir() and a copy of et in
 // root/bin/et. A copy, not a symlink, so it still resolves where only the
 // plugin's directory is mounted (a sandbox); et is static, so it runs there.
 type agentPlugin struct {
-	agent    string // "claude" or "antigravity"
-	root     string
-	manifest string // the manifest, relative to root
+	agent      string // "claude", "antigravity", or "codex"
+	root       string
+	manifest   string // the manifest, relative to root
+	flatSkills bool   // skills live directly in filepath.Dir(root) instead of root/skills
 }
 
 // claudePlugin lives in the skills directory, where Claude Code loads it in
@@ -39,10 +40,27 @@ func antigravityPlugin() agentPlugin {
 	return agentPlugin{agent: "antigravity", root: filepath.Join(homeDir(), ".gemini", "config", "plugins", "et"), manifest: "plugin.json"}
 }
 
+// codexPlugin places skills directly under ~/.codex/skills/<name> (where Codex
+// discovers user skills), with et's binary and ownership manifest inside
+// ~/.codex/skills/et.
+func codexPlugin() agentPlugin {
+	return agentPlugin{
+		agent:      "codex",
+		root:       filepath.Join(homeDir(), ".codex", "skills", "et"),
+		manifest:   "plugin.json",
+		flatSkills: true,
+	}
+}
+
 func defaultSkillsDir() string { return filepath.Join(homeDir(), ".claude", "skills") }
 
-func (p agentPlugin) skillsDir() string { return filepath.Join(p.root, "skills") }
-func (p agentPlugin) bin() string       { return filepath.Join(p.root, "bin", "et") }
+func (p agentPlugin) skillsDir() string {
+	if p.flatSkills {
+		return filepath.Dir(p.root)
+	}
+	return filepath.Join(p.root, "skills")
+}
+func (p agentPlugin) bin() string { return filepath.Join(p.root, "bin", "et") }
 
 func (p agentPlugin) installed() bool { return fileExists(filepath.Join(p.root, p.manifest)) }
 
@@ -71,23 +89,61 @@ func (e *env) pluginInstall(p agentPlugin, src string) error {
 	if err != nil {
 		return err
 	}
-	rules := filepath.Join(p.root, "rules")
-	for _, d := range []string{p.skillsDir(), rules} {
-		if err := os.RemoveAll(d); err != nil {
+	if p.flatSkills {
+		if err := p.cleanFlatSkills(); err != nil {
 			return err
+		}
+	} else {
+		rules := filepath.Join(p.root, "rules")
+		for _, d := range []string{p.skillsDir(), rules} {
+			if err := os.RemoveAll(d); err != nil {
+				return err
+			}
+		}
+		// Antigravity loads a plugin's rules into every session; Claude Code has
+		// no such thing, so its instructions go in CLAUDE.md instead.
+		if p.agent == "antigravity" {
+			if err := writeFileAtomic(filepath.Join(rules, "AGENTS.md"), []byte(claudeMDSnippet), 0o644); err != nil {
+				return err
+			}
 		}
 	}
 	if err := writeSkills(p); err != nil {
 		return err
 	}
-	// Antigravity loads a plugin's rules into every session; Claude Code has
-	// no such thing, so its instructions go in CLAUDE.md instead.
-	if p.agent == "antigravity" {
-		if err := writeFileAtomic(filepath.Join(rules, "AGENTS.md"), []byte(claudeMDSnippet), 0o644); err != nil {
+	if p.flatSkills {
+		fmt.Fprintf(e.stdout, "installed the et skills (%s) in %s\n", strings.Join(skillNames, ", "), p.skillsDir())
+	} else {
+		fmt.Fprintf(e.stdout, "installed the et plugin (skills %s) in %s\n", strings.Join(skillNames, ", "), p.root)
+	}
+	return nil
+}
+
+// cleanFlatSkills removes only et's skill directories under a shared skills
+// directory so unrelated user skills stay untouched, while preserving bin/et
+// and the ownership manifest inside p.root.
+func (p agentPlugin) cleanFlatSkills() error {
+	for _, name := range skillNames {
+		dir := filepath.Join(p.skillsDir(), name)
+		if dir != p.root {
+			if err := os.RemoveAll(dir); err != nil {
+				return err
+			}
+			continue
+		}
+		entries, err := os.ReadDir(dir)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
+		for _, ent := range entries {
+			if ent.Name() == "bin" || ent.Name() == p.manifest {
+				continue
+			}
+			if err := os.RemoveAll(filepath.Join(dir, ent.Name())); err != nil {
+				return err
+			}
+		}
 	}
-	fmt.Fprintf(e.stdout, "installed the et plugin (skills %s) in %s\n", strings.Join(skillNames, ", "), p.root)
 	return nil
 }
 
@@ -107,6 +163,15 @@ func (e *env) pluginUninstall(p agentPlugin) error {
 	}
 	if json.Unmarshal(b, &m) != nil || m.Name != "et" || m.Author.Name != "embedded-tracker" {
 		return fmt.Errorf("%s isn't et's plugin; leaving it alone", p.root)
+	}
+	if p.flatSkills {
+		for _, name := range skillNames {
+			if err := os.RemoveAll(filepath.Join(p.skillsDir(), name)); err != nil {
+				return err
+			}
+		}
+		fmt.Fprintf(e.stdout, "removed the et skills from %s\n", p.skillsDir())
+		return nil
 	}
 	if err := os.RemoveAll(p.root); err != nil {
 		return err

@@ -22,6 +22,10 @@ func defaultClaudeMD() string {
 	return filepath.Join(homeDir(), ".claude", "CLAUDE.md")
 }
 
+func defaultCodexAGENTS() string {
+	return filepath.Join(homeDir(), ".codex", "AGENTS.md")
+}
+
 func (e *env) claudeMDInstall(file string) error {
 	block := claudeMDBegin + "\n" + claudeMDSnippet + claudeMDEnd + "\n"
 	return e.claudeMDEdit(file, func(s string) (string, string, error) {

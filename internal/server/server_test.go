@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/bysse/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 )
 
 const js = "application/json"
@@ -78,6 +79,50 @@ func TestHealthz(t *testing.T) {
 	}
 	if v, ok := out["version"].(string); !ok || v == "" {
 		t.Errorf("GET /healthz version: %#v, want non-empty string", out["version"])
+	}
+	if _, hasUpdate := out["update"]; hasUpdate {
+		t.Errorf("GET /healthz should omit update when nil, got %#v", out["update"])
+	}
+}
+
+func TestHealthzWithUpdate(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+
+	var current *update.Status
+	h := New(st, DefaultAllow, nil, log.New(io.Discard, "", 0), WithUpdateCheck(func() *update.Status {
+		return current
+	}))
+	ts := httptest.NewServer(h)
+	defer ts.Close()
+
+	code, out := do(t, ts, "GET", "/healthz", "", "")
+	if code != 200 {
+		t.Fatalf("GET /healthz: %d", code)
+	}
+	if _, hasUpdate := out["update"]; hasUpdate {
+		t.Errorf("nil update should be omitted, got %#v", out["update"])
+	}
+
+	current = &update.Status{
+		Available: true,
+		Current:   "v1.0.0",
+		Latest:    "v1.2.0",
+		URL:       "https://github.com/bysse/embedded-tracker-workflow/releases/tag/v1.2.0",
+	}
+	code, out = do(t, ts, "GET", "/healthz", "", "")
+	if code != 200 {
+		t.Fatalf("GET /healthz: %d", code)
+	}
+	u, ok := out["update"].(map[string]any)
+	if !ok {
+		t.Fatalf("GET /healthz update = %#v, want object", out["update"])
+	}
+	if u["available"] != true || u["latest"] != "v1.2.0" || u["url"] != current.URL {
+		t.Errorf("unexpected update payload: %#v", u)
 	}
 }
 

@@ -7,7 +7,7 @@ go build -o et ./cmd/et && ./et install     # or: just setup
 `et install` configures everything directly from the binary and is safe to run repeatedly. It provides two sub-targets, and running without a target installs both:
 
 - **`et install service`** copies `et` to `~/.local/bin/et` (`--prefix` overrides the prefix) and sets up a **socket-activated systemd user service**: `embedded-tracker.socket` owns the unix socket (and TCP port) and activates `embedded-tracker.service` on demand. Because systemd holds the socket, restarting or upgrading the server preserves the socket so running sandboxes with it mounted keep their connection. It accepts the same `--addr`, `--socket`, `--db`, `--allow`, `--host`, and `--prune-days` flags as [`et serve`](server.md#run-the-server) (`--addr ""` configures a socket-only server), and enables user lingering so the service persists across logouts. If `sandbox` is on `PATH`, it also runs `sandbox config --add-socket` so new sandbox sessions mount the socket at `/run/sandbox/embedded-tracker.sock` with `TRACKER_SOCKET` pointing to it.
-- **`et install agents`** installs the skills, instructions, and session hooks for each detected agent: [Claude Code](#claude-code) when `~/.claude` exists or `claude` is on `PATH`, and [Antigravity](#antigravity) when `~/.gemini` exists or `agy` is on `PATH`.
+- **`et install agents`** installs the skills, instructions, and (where supported) session hooks for each detected agent: [Claude Code](#claude-code) when `~/.claude` exists or `claude` is on `PATH`, [Antigravity](#antigravity) when `~/.gemini` exists or `agy` is on `PATH`, and [Codex](#codex) when `~/.codex` exists or `codex` is on `PATH`.
 
 The install prefix, service flags, and `--sandbox-bin` are saved in `~/.config/embedded-tracker/install.json`, so subsequent runs modify only the flags you explicitly pass. Whichever target you install, `et` also refreshes the other target if already installed, keeping binaries and plugins aligned after a rebuild (`et install` or `just update`).
 
@@ -24,7 +24,7 @@ On WSL2, enable systemd before installing the service: add `[boot]` / `systemd=t
 
 ## Claude Code
 
-All Claude Code assets live inside a single plugin directory, `~/.claude/skills/et`. Claude Code loads plugins from that location in place as `et@skills-dir` without needing a marketplace or extra settings, and sandboxes inherit it automatically via the read-only mount of `~/.claude/skills` (see [ADR 0008](adr/0008-claude-plugin-in-the-skills-directory.md)). The directory contains the skills (invoked as `/et:NAME`), the [session reporting](#session-reporting) hooks, and a static `bin/et` binary invoked by the skills. Any legacy loose `et-*` skills or older `et-session` plugin are cleaned up during installation.
+All Claude Code assets live inside a single plugin directory, `~/.claude/skills/et`. Claude Code loads plugins from that location in place as `et@skills-dir` without needing a marketplace or extra settings, and sandboxes inherit it automatically via the read-only mount of `~/.claude/skills` (see [ADR 0008](adr/0008-self-contained-agent-plugins.md)). The directory contains the skills (invoked as `/et:NAME`), the [session reporting](#session-reporting) hooks, and a static `bin/et` binary invoked by the skills. Any legacy loose `et-*` skills or older `et-session` plugin are cleaned up during installation.
 
 - `et` teaches agents the tracker commands and workflow. It reads the project's glossary mode, ADR mode, and notes, resolving unset modes from an existing `GLOSSARY.md` or `docs/adr/` directory or asking the user once. It organizes work via labels (loose tags) and epics (efforts with a done-when whose progress is tracked within or across projects). Issue refs never appear in commits, PRs, or code: finishing an issue records the commit hash as a comment on the issue instead (see [ADR 0005](adr/0005-issues-record-their-commits.md)). It defines standard issue structure (title rules and body sections), alongside `writing-issues.md` for filing procedures and `writing-adrs.md` for ADRs and glossary entries.
 - `/et:dispatch [label|epic ref]` partitions open issues (all, one label's, or an epic's children in the current repository—whether the epic is of kind `epic` in this project or in an epic project) into batches of subagents operating on non-overlapping files, each in its own git worktree; epics themselves are never dispatched, only their children. A reviewer subagent verifies each branch against its issue, repository conventions, and ADRs (small diffs are reviewed directly), and finished branches are merged into the home branch. Implementers use medium effort and reviewers use low effort; the coordinator reads project docs once and passes each subagent a tailored digest for its files.
@@ -44,6 +44,16 @@ The Antigravity plugin installs to `~/.gemini/config/plugins/et`, where the Anti
 - Hooks for [session reporting](#session-reporting). Antigravity hooks run synchronously, so an unreachable tracker delays each hook by up to one second, and hooks must output JSON—`et __hook antigravity` prints `{}` so it never alters behavior. Because Antigravity has no `PreToolUse` hook (which would have to gate every tool call), a session waiting on user input appears as working. There is also no session-end hook and subagents appear as separate conversations, so idle Antigravity sessions expire after 30 minutes and reappear on their next prompt.
 
 Disable with `agy plugin disable et` or remove with `et uninstall agents`. Validate the installed plugin with `agy plugin validate --strict ~/.gemini/config/plugins/et`.
+
+## Codex
+
+Codex discovers user skills directly under `~/.codex/skills/` and loads global instructions from `~/.codex/AGENTS.md`. `et install agents` installs:
+
+- The same five skills (`et`, `grill`, `cleanup`, `groom`, `dispatch`) directly under `~/.codex/skills/<name>/`, invoked with a `$` prefix (for example `$grill`, `$dispatch`). Reinstalling and uninstalling touch only those five directories so any unrelated user skills in `~/.codex/skills/` are preserved.
+- A static copy of `bin/et` at `~/.codex/skills/et/bin/et` and an ownership manifest at `~/.codex/skills/et/plugin.json` (used by `et status` and `et uninstall agents` to verify ownership).
+- The marked `<!-- et:begin --> ... <!-- et:end -->` instructions block in `~/.codex/AGENTS.md` (updated in place on reinstall and removed cleanly on `et uninstall agents`).
+
+Codex does not currently have one-way session reporting hooks wired—only skills and `AGENTS.md` instructions are installed—so Codex sessions do not appear in the web UI's session list. `$dispatch` manages implementer worktrees under `.worktrees/` (excluded in `.git/info/exclude`), and `$grill` uses `request_user_input` when available or plain-text questions otherwise.
 
 ## Shell completion
 

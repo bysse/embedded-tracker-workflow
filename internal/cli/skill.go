@@ -49,10 +49,13 @@ func renderSkillFile(p agentPlugin, name, file string) (string, error) {
 	// Low and Quick are how a skill asks for a cheaper subagent: lower
 	// effort, or a smaller model for lookups.
 	// Slash is what starts a skill: Claude Code prefixes a plugin's skills
-	// with its name, Antigravity only when two plugins clash.
+	// with its name, Antigravity uses "/", and Codex uses "$".
 	low, quick, slash := "`effort: \"low\"`", "`model: \"haiku\"`", "/et:"
-	if p.agent == "antigravity" {
+	switch p.agent {
+	case "antigravity":
 		low, quick, slash = "`model: \"flash\"`", "`model: \"flash_lite\"`", "/"
+	case "codex":
+		low, quick, slash = "a smaller/faster model", "a lightweight, fast model", "$"
 	}
 	var b strings.Builder
 	err = tmpl.Execute(&b, map[string]string{

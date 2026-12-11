@@ -57,7 +57,7 @@ func TestServeShutdown(t *testing.T) {
 	e := &env{stdin: strings.NewReader(""), stdout: io.Discard, stderr: &stderr, ctx: ctx}
 	done := make(chan error, 1)
 	go func() {
-		done <- e.serve([]string{"--addr", "", "--socket", sock, "--db", filepath.Join(dir, "t.db"), "--host", "et.example"})
+		done <- e.serve([]string{"--addr", "", "--socket", sock, "--db", filepath.Join(dir, "t.db"), "--host", "et.example", "--update-check", "0"})
 	}()
 
 	c := client.New("unix://" + sock)

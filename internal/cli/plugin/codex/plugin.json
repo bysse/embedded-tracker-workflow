@@ -1,0 +1,6 @@
+{
+  "name": "et",
+  "version": "0.0.0",
+  "description": "The et local issue tracker: skills to plan, file, and implement work through it.",
+  "author": { "name": "embedded-tracker" }
+}

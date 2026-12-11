@@ -25,6 +25,16 @@ func TestVersionCommand(t *testing.T) {
 	if code, stdout, _ = runCLI(t, "", "--version"); code != 0 || !strings.HasPrefix(stdout, "et      ") || !strings.Contains(stdout, "server  ") {
 		t.Errorf("unreachable server: exit %d\n%s", code, stdout)
 	}
+
+	upd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"ok","version":"v1.0.0","update":{"available":true,"current":"v1.0.0","latest":"v1.2.0","url":"https://github.com/o/r/releases/tag/v1.2.0"}}`))
+	}))
+	defer upd.Close()
+	t.Setenv("TRACKER_URL", upd.URL)
+	code, stdout, stderr = runCLI(t, "", "version")
+	if code != 0 || !strings.Contains(stdout, "update  v1.2.0 available (https://github.com/o/r/releases/tag/v1.2.0)\n") {
+		t.Errorf("with update: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
 }
 
 func TestStampVersion(t *testing.T) {

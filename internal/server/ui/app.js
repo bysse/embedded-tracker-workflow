@@ -1162,6 +1162,20 @@ async function loadVersion() {
   const v = (h && h.version) || "";
   $("version").textContent = v;
   $("version").hidden = !v;
+  const u = h && h.update;
+  const link = $("update-link");
+  if (u && u.available && u.latest) {
+    link.textContent = `update: ${u.latest}`;
+    if (typeof u.url === "string" && /^https?:\/\//i.test(u.url)) link.href = u.url;
+    else link.removeAttribute("href");
+    link.title = u.current ? `Update available (${u.current} -> ${u.latest})` : `Update available (${u.latest})`;
+    link.hidden = false;
+  } else {
+    link.textContent = "";
+    link.removeAttribute("href");
+    link.removeAttribute("title");
+    link.hidden = true;
+  }
 }
 
 const POLL_MS = 5000;

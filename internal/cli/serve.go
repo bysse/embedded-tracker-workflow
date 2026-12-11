@@ -16,6 +16,7 @@ import (
 
 	"github.com/bysse/embedded-tracker-workflow/internal/server"
 	"github.com/bysse/embedded-tracker-workflow/internal/store"
+	"github.com/bysse/embedded-tracker-workflow/internal/update"
 )
 
 func (e *env) serve(args []string) error {
@@ -56,6 +57,10 @@ func (e *env) serve(args []string) error {
 	if err != nil {
 		return usageErr("serve: %v", err)
 	}
+	updateInterval, err := parseUpdateCheck(fv.str("update-check"))
+	if err != nil {
+		return usageErr("serve: %v", err)
+	}
 
 	st, err := store.Open(dbPath)
 	if err != nil {
@@ -72,8 +77,12 @@ func (e *env) serve(args []string) error {
 	}
 
 	logger := log.New(e.stderr, "", log.LstdFlags)
+	checker := update.New(update.Config{
+		Interval: updateInterval,
+		Logger:   logger,
+	})
 	srv := &http.Server{
-		Handler:           server.New(st, allow, hosts, logger),
+		Handler:           server.New(st, allow, hosts, logger, server.WithUpdateCheck(checker.Status)),
 		ReadHeaderTimeout: 10 * time.Second,
 		ConnContext:       server.ConnContext,
 	}
@@ -123,6 +132,16 @@ func (e *env) serve(args []string) error {
 		defer func() {
 			stop()
 			<-pruned
+		}()
+	}
+
+	if updateInterval > 0 {
+		logger.Printf("checking for updates every %s", updateInterval)
+		ctx, stop := context.WithCancel(e.ctx)
+		checker.Start(ctx)
+		defer func() {
+			stop()
+			checker.Wait()
 		}()
 	}
 
@@ -206,8 +225,12 @@ func serveFlags() []flagSpec {
 			desc: "SQLite database path"},
 		{long: "prune-days", value: true, def: envOr("TRACKER_PRUNE_DAYS", strconv.Itoa(defaultPruneDays)),
 			desc: "prune age in days", help: "daily, delete done/closed issues not updated for this many days (0 disables)"},
+		{long: "update-check", value: true, def: envOr("TRACKER_UPDATE_CHECK", defaultUpdateCheck),
+			desc: "update check interval", help: "check GitHub for newer releases on this interval (0 disables)"},
 	}, accessFlags...)
 }
+
+const defaultUpdateCheck = "24h"
 
 func parsePruneDays(s string) (int, error) {
 	n, err := strconv.Atoi(s)
@@ -215,6 +238,14 @@ func parsePruneDays(s string) (int, error) {
 		return 0, fmt.Errorf("--prune-days needs a whole number of days, 0 or more")
 	}
 	return n, nil
+}
+
+func parseUpdateCheck(s string) (time.Duration, error) {
+	d, err := time.ParseDuration(s)
+	if err != nil || d < 0 {
+		return 0, fmt.Errorf("--update-check needs a non-negative duration (e.g. 24h, or 0 to disable)")
+	}
+	return d, nil
 }
 
 // accessFlags are shared between `et serve` and `et install`.

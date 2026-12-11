@@ -23,6 +23,8 @@ func TestServiceInstallValidatesFirst(t *testing.T) {
 		{[]string{"--allow", "127.0.0.1, nope"}, `allow entry "nope"`},
 		{[]string{"--prune-days", "-1"}, "--prune-days"},
 		{[]string{"--prune-days", "soon"}, "--prune-days"},
+		{[]string{"--update-check", "-1h"}, "--update-check"},
+		{[]string{"--update-check", "daily"}, "--update-check"},
 	}
 	for _, cmd := range [][]string{{"install"}, {"install", "service"}} {
 		for _, b := range bad {
@@ -181,7 +183,7 @@ func TestServicePrefixOnlyForInstall(t *testing.T) {
 }
 
 func TestUnits(t *testing.T) {
-	o := &serviceOpts{bin: "/home/u/my bin/et", addr: "0.0.0.0:7878", db: "/data/t.db", allow: []string{"10.0.0.0/8"}, hosts: []string{"tracker.lan", "devbox.lan"}, pruneDays: "30"}
+	o := &serviceOpts{bin: "/home/u/my bin/et", addr: "0.0.0.0:7878", db: "/data/t.db", allow: []string{"10.0.0.0/8"}, hosts: []string{"tracker.lan", "devbox.lan"}, pruneDays: "30", updateCheck: "12h"}
 	sock, svc, err := o.units()
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +199,7 @@ func TestUnits(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		`ExecStart="/home/u/my bin/et" serve --db /data/t.db --allow 10.0.0.0/8 --host tracker.lan,devbox.lan --prune-days 30` + "\n",
+		`ExecStart="/home/u/my bin/et" serve --db /data/t.db --allow 10.0.0.0/8 --host tracker.lan,devbox.lan --prune-days 30 --update-check 12h` + "\n",
 		"Requires=embedded-tracker.socket\n",
 	} {
 		if !strings.Contains(svc, want) {

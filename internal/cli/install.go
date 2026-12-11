@@ -139,7 +139,7 @@ func (e *env) installAgents(src string, all bool) error {
 		}
 	}
 	if all && !found {
-		fmt.Fprintln(e.stdout, "no agent found: install Claude Code or Antigravity first")
+		fmt.Fprintln(e.stdout, "no agent found: install Claude Code, Antigravity, or Codex first")
 	}
 	return nil
 }
@@ -218,13 +218,14 @@ func serviceInstalled() bool {
 // installConfig is what `et install` saves of a service install, so the
 // next run (an update) keeps it.
 type installConfig struct {
-	Prefix    string   `json:"prefix"`
-	Addr      string   `json:"addr"`
-	Socket    string   `json:"socket,omitempty"`
-	DB        string   `json:"db,omitempty"`
-	Allow     []string `json:"allow,omitempty"`
-	Hosts     []string `json:"hosts,omitempty"`
-	PruneDays string   `json:"prune_days,omitempty"`
+	Prefix      string   `json:"prefix"`
+	Addr        string   `json:"addr"`
+	Socket      string   `json:"socket,omitempty"`
+	DB          string   `json:"db,omitempty"`
+	Allow       []string `json:"allow,omitempty"`
+	Hosts       []string `json:"hosts,omitempty"`
+	PruneDays   string   `json:"prune_days,omitempty"`
+	UpdateCheck string   `json:"update_check,omitempty"`
 	// SandboxBin is empty in files saved before it existed.
 	SandboxBin string `json:"sandbox_bin,omitempty"`
 }
@@ -282,6 +283,9 @@ func (c *installConfig) merge(o *serviceOpts, fv *flagValues) {
 	if set["prune-days"] {
 		c.PruneDays = o.pruneDays
 	}
+	if set["update-check"] {
+		c.UpdateCheck = o.updateCheck
+	}
 	if set["sandbox-bin"] {
 		c.SandboxBin = fv.str("sandbox-bin")
 	}
@@ -293,7 +297,7 @@ func (c installConfig) sandboxBin() string {
 }
 
 func (c installConfig) opts() *serviceOpts {
-	return &serviceOpts{addr: c.Addr, socket: c.Socket, db: c.DB, allow: c.Allow, hosts: c.Hosts, pruneDays: c.PruneDays}
+	return &serviceOpts{addr: c.Addr, socket: c.Socket, db: c.DB, allow: c.Allow, hosts: c.Hosts, pruneDays: c.PruneDays, updateCheck: c.UpdateCheck}
 }
 
 // agent is a coding agent et installs its skills, instructions and session
@@ -344,6 +348,27 @@ var agents = []agent{
 		plugin:    antigravityPlugin,
 		install:   func(e *env, src string) error { return e.pluginInstall(antigravityPlugin(), src) },
 		uninstall: func(e *env) error { return e.pluginUninstall(antigravityPlugin()) },
+	},
+	{
+		name:      "Codex",
+		detected:  func() bool { return onMachine(".codex", "codex") },
+		installed: func() bool { return codexPlugin().installed() },
+		plugin:    codexPlugin,
+		install: func(e *env, src string) error {
+			if err := e.pluginInstall(codexPlugin(), src); err != nil {
+				return err
+			}
+			return e.claudeMDInstall(defaultCodexAGENTS())
+		},
+		uninstall: func(e *env) error {
+			if err := e.pluginUninstall(codexPlugin()); err != nil {
+				return err
+			}
+			if !fileExists(defaultCodexAGENTS()) {
+				return nil
+			}
+			return e.claudeMDUninstall(defaultCodexAGENTS())
+		},
 	},
 }
 

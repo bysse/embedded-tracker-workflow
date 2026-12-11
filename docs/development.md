@@ -26,7 +26,7 @@ internal/sessions/   In-memory registry of agent sessions reported via `et __hoo
 internal/client/     Typed HTTP client
 internal/cli/        CLI subcommands, systemd/sandbox/skill setup, shell completion
   skill/NAME/        Agent skill templates; each FILE.tmpl installs as PLUGIN/skills/NAME/FILE
-  plugin/AGENT/      Per-agent plugin manifests and hooks (claude, antigravity)
+  plugin/AGENT/      Per-agent plugin manifests and hooks (claude, antigravity, codex)
   completion/        Bash, zsh, and fish completion templates
 justfile             Build, install, and service management recipes
 CLAUDE.md            Repository invariants for contributors and agents
