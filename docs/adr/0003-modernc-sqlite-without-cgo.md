@@ -1,0 +1,3 @@
+# Use modernc.org/sqlite so builds need no cgo
+
+The `et` binary is copied into `~/.claude/skills/et/bin/` and executed inside sandboxed containers whose libc may differ from the host's, so the binary must be statically linked. We therefore use `modernc.org/sqlite`—a pure-Go SQLite translation—instead of a cgo driver such as `mattn/go-sqlite3`, and `justfile` builds with `CGO_ENABLED=0`. This rules out cgo-only SQLite drivers and native extensions and trades some raw query throughput for portability, which is negligible at local-tracker scale. Only `just test` enables cgo because Go's `-race` detector requires it.

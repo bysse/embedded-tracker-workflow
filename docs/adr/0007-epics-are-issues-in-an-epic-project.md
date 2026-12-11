@@ -1,0 +1,3 @@
+# Epics are issues: in an epic project, or of kind epic
+
+Larger efforts need issue grouping and aggregate progress tracking, which flat labels cannot provide. Rather than introducing a separate entity type, an epic is modeled as an ordinary issue so existing refs, statuses, comments, and UI workflows apply unchanged. Cross-project efforts live in an epic project whose issues are all epics—the sole exception to ADR 0004, belonging to no repository. Single-repository efforts use an issue of kind `epic` inside that repository's project, restricted to children from the same project. The cost is a `kind` field on both projects and issues, plus parent-child links between issues.

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "et",
+  "displayName": "et",
+  "version": "0.0.0",
+  "description": "The et local issue tracker: skills to plan, file, and implement work through it, plus read-only session reporting for its web UI.",
+  "author": { "name": "embedded-tracker" }
+}

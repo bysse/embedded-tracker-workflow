@@ -1,0 +1,45 @@
+---
+name: groom
+description: Groom a project's open issues - find the ones already fixed, obsolete, or stale - from git history first, reading code only where it changed.
+disable-model-invocation: true
+---
+
+# et groom
+
+Classify a project's open issues into done, obsolete, and still open while minimizing code reading: git history resolves most cases, and each issue's **agents field** (`et` skill) records what a run learned so subsequent runs start from there. The `et` skill documents the commands and how to locate the project (binary: `{{.Bin}}`). Arguments: `{{.Slash}}groom [KEY] [label]`.
+
+## 1. Triage from git
+
+From the repository root, run in a single call: `bash {{.Dir}}/triage.sh KEY [LABEL]`.
+It outputs one summary line per open issue:
+
+- `named=[shas]`: commits reachable from `HEAD` whose hash appears in an issue comment, or whose commit message names the ref (historical commits).
+- `since=`: the agents field's `groomed:` commit hash, or else the issue's creation timestamp.
+- `files=N touched=M`: existing paths extracted from the agents field and the body's **Files** section, and the count of commits touching them since `since=` (`?`: no paths known).
+- `gone=[...]`: named paths that no longer exist on disk.
+
+Group them into buckets:
+
+- **Untouched** (`touched=0`, nothing in `named`, nothing in `gone`): still open. Skip reading them.
+- **Named**: likely done. Verify the commit's diff stat against the issue's "Done when" criteria before concluding.
+- **Touched** or **gone**: may be fixed, partly fixed, or obsolete.
+- **Unknown** (`touched=?`): no paths to check; inspect directly.
+
+## 2. Check the rest
+
+Inspect only the named, touched, gone, and unknown buckets. Batch up to roughly 4 issues per subagent, launched together in one turn, read-only, no worktree, {{.Low}}. Pass each subagent: "Follow `{{.Dir}}/check.md`", followed per issue by its `et i show` output, its triage line, and `git log --stat <since>..HEAD -- <its files>` (or `git show --stat` for named commits). If only a single issue needs checking, check it yourself.
+
+## 3. Decide with the user
+
+Present a single table: ref, title, verdict (`done`, `partly`, `obsolete`, `still open`, `unclear`), and evidence (commit hash or `file:line`). Summarize all untouched issues on a single line as "unchanged since last groom". Have the user confirm or override each entry.
+
+## 4. Record
+
+For every reviewed issue, including untouched ones:
+
+- **done**: `et i done REF... --commit <sha> -a {{.Agent}}` (listing every issue resolved by that commit), adding a comment with evidence if the commit alone does not make it clear.
+- **obsolete**: comment explaining why, then `et i close`.
+- **partly**: comment noting what remains; update the body's "What to do" section if it is now inaccurate.
+- **still open** (or any of the above): update its agents field with current `where:`/`verify:` lines (adding or correcting what the check discovered) and `groomed: <git rev-parse --short HEAD>` so the next groom run can skip unchanged issues.
+
+Report totals per verdict and the refs that were closed.

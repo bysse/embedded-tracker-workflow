@@ -1,0 +1,30 @@
+# Writing ADRs and glossary terms
+
+Where ADRs and glossary entries are stored depends on the project's modes (`et p show KEY`). Settle any unset mode first as described in the `et` skill; if a mode is `off`, write nothing for it.
+
+## ADRs
+
+Record an ADR only when a decision meets all three criteria:
+
+1. **Hard to reverse**: undoing it requires substantial rework or a migration.
+2. **Surprising without context**: a newcomer would ask "why not X?".
+3. **A real trade-off**: a credible alternative was deliberately given up.
+
+Anything else belongs in an issue comment.
+
+Title the ADR with the decision itself (for example, "Squash-merge branches instead of linking commits"); keep the body to 1-3 sentences covering context, decision, and cost.
+
+- ADR mode `et`: `et adr add KEY "Title" -b -`, with the body on stdin.
+- ADR mode `repo`: `docs/adr/NNNN-slug.md` starting with `# Title`, using `NNNN` one higher than the existing maximum number.
+
+To replace an existing ADR, write the new ADR and mark the old one superseded while naming its replacement.
+
+## Glossary
+
+`GLOSSARY.md` at the repository root defines domain terms only—never behavior or implementation details. Add a term once you and the user agree on a name for a domain concept, then use it consistently everywhere:
+
+```md
+**Term**:
+What the term means, in 1-2 sentences.
+_Avoid_: synonyms not to use for it
+```

@@ -1,0 +1,16 @@
+# Built binary
+/et
+
+# Reference checkout (ignored)
+/embark-tracker/
+
+# Local data / dev databases
+*.db
+*.db-shm
+*.db-wal
+*.sock
+
+# OS / editor noise
+.DS_Store
+*.swp
+*~

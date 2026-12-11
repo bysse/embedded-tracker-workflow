@@ -1,0 +1,40 @@
+---
+name: cleanup
+description: Review a bounded part of the code for clean-up refactors, then file the ones the user picks as et issues.
+disable-model-invocation: true
+---
+
+# et cleanup
+
+Inspect a bounded **scope** of code for behavior-preserving clean-up refactors (reducing duplication, removing dead code, improving names, deepening shallow modules) and file the candidates the user approves as et issues. Do not edit any code yourself. The `et` skill documents the tracker commands and how to locate the project (binary: `{{.Bin}}`).
+
+## 1. Pin the scope
+
+- **Paths** given: review those files.
+- **A git ref or range**: review the files changed by it, evaluating both the touched code and callers/dependents.
+- **Nothing given**: review the current branch's changes since `git merge-base HEAD <default>`, plus any uncommitted changes. If empty, ask the user. Never default to the entire repository.
+
+If the scope exceeds roughly 40 files or 3,000 changed lines, suggest a narrower scope or a package-level split and let the user decide.
+
+An optional **label** (`{{.Slash}}cleanup [scope] [label]`) applies to every issue filed. If none was provided and the project has open labeled issues, ask once which label to apply, or none.
+
+## 2. Review
+
+Read the project's settings once (`et` skill): its notes, glossary, and list of ADRs. Partition the files by package into at most 4 groups and launch one read-only subagent per group in a single turn, with no worktree, {{.Low}}. Pass each subagent: "Follow `{{.Dir}}/review.md`", its assigned files, any git range, and the **digest** for those files—the project's notes, the glossary terms they touch, and the relevant ADRs (ref or path, and title).
+
+In parallel, list open issues (`et i ls KEY`) to recognize findings that are already tracked.
+
+## 3. Triage with the user
+
+- Deduplicate findings touching the same code. Exclude findings already covered by an open issue or previously rejected in a closed issue (`et i ls KEY -a -q TEXT`); cite the existing ref.
+- Present remaining candidates numbered, strongest first: problem, location, proposed refactor, benefit, risk, and strength (`Strong`, `Worth doing`, `Speculative`).
+- List any noticed bugs separately and offer to file them.
+- Let the user select, merge, reword, or reject candidates.
+
+## 4. File
+
+File each selected refactor following `{{.Skills}}/et/writing-issues.md`, specifying "no behaviour change; existing tests pass unchanged" and listing its files. When one refactor prepares the ground for another, make the second depend on the first.
+
+To prevent future runs from resurfacing explicitly rejected candidates, file each explicit rejection as a brief issue, close it, and add `et c REF "Rejected: <reason>" -a {{.Agent}}`. Leave merely skipped items unrecorded.
+
+Report the created refs, which ones can start immediately, and any rejections recorded.

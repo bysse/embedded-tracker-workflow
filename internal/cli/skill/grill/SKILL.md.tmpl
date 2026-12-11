@@ -1,0 +1,57 @@
+---
+name: grill
+description: Grill the user about a plan or feature until every decision is settled, then file the result as et issues.
+disable-model-invocation: true
+---
+
+# et grill
+
+Interview the user until a plan has no remaining open decisions, then break it down into et issues that agents can implement without revisiting those choices. The `et` skill documents the tracker commands and how to locate the project (binary: `{{.Bin}}`).
+
+The **topic** is whatever the user supplied (`{{.Slash}}grill <topic>`) or the plan currently under discussion; if neither is present, ask for it in a single sentence. Stay focused on the topic and the files it touches; note anything unrelated under "noticed, not filed".
+
+An optional **label** (`{{.Slash}}grill <topic> [label]`) applies to every issue filed. If none was provided and the project has open labeled issues, ask once which label to apply, or none.
+
+## 1. Ground
+
+Locate the et project and read its settings, glossary, and ADRs (`et` skill). Search existing issues for the topic (`et i ls KEY -a -q "<keyword>"`), and identify the relevant code—using a subagent ({{.Quick}}) whenever that spans more than a few files.
+
+Done when: you can name the files, issues, and ADRs the topic touches.
+
+## 2. Grill
+
+Model the plan as a dependency tree of decisions. Proceed in **rounds**: in each round, present up to four decisions from the **frontier** (decisions whose prerequisites are already settled), prioritizing those that unblock the most downstream choices, in
+{{if eq .Agent "claude" -}}
+a single AskUserQuestion call, then wait for the reply. For each question:
+
+- `header`: the decision in a few words (at most 12 characters).
+- `question`: what is being decided and why it matters, self-contained.
+- `options`: 2-4 concrete options, placing your recommendation first with " (Recommended)" on its label; the user can always pick "Other".
+
+Any decision without clear options to enumerate, or if AskUserQuestion is unavailable,
+{{- else -}}
+a single ask_question call, then wait for the reply. For each question:
+
+- `question`: what is being decided and why it matters, self-contained.
+- `options`: 2-4 concrete options, placing your recommendation first with " (Recommended)" on it, plus a final "Other (say which)".
+- `is_multi_select`: false unless options can be combined.
+
+Any decision without clear options to enumerate, or if ask_question is unavailable,
+{{- end}}
+is asked in plain text, still capped at four per round. Gather facts yourself and leave decisions to the user: send a subagent ({{.Quick}}) to verify a fact while continuing to ask the remaining questions.
+
+Enforce the glossary: point out words that conflict with an existing term or one of its listed synonyms. Whenever a new term is settled, record it immediately as described in `{{.Skills}}/et/writing-adrs.md`.
+
+Done when: the frontier is empty, no assumptions remain unspoken, and the user confirms a shared understanding.
+
+## 3. Split into issues
+
+Follow `{{.Skills}}/et/writing-issues.md`. Each issue's Context section must capture the settled decisions it relies on and their rationale. Any deferred decision becomes its own "Decide ..." issue on which dependent issues wait. Any decision meeting the ADR criteria in `{{.Skills}}/et/writing-adrs.md` becomes a draft ADR, and issues cite it instead of duplicating the explanation.
+
+Done when: every settled decision lives in an issue or draft ADR, and each issue fits comfortably within a single fresh agent context.
+
+## 4. File
+
+Present the draft ADRs and numbered issues to the user, refining them until approved. When filing two or more issues that do not already belong to an epic, ask in the same manner as for the label whether to create an **epic** in this project to group them (appropriate for an effort with a clear done-when whose aggregate progress the user wants to track; `et` skill), or none.
+
+Write any ADRs first so the issues can reference them, then create the epic if requested (`et i add KEY "Title" --kind epic`), and finally file the issues in dependency order, passing `--epic KEY-N` on each. Report all created refs (including the epic), any ADRs and glossary terms written, items under "noticed, not filed", and which issues are unblocked to start now (ready for `{{.Slash}}dispatch`, or `{{.Slash}}dispatch KEY-N` with the epic's ref).

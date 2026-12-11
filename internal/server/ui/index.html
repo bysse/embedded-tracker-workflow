@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>et</title>
+<link rel="stylesheet" href="/ui/style.css">
+<script src="/ui/app.js" defer></script>
+</head>
+<body>
+<header>
+  <a href="#/" class="brand" title="embedded-tracker">et</a>
+  <span id="version" class="version muted small" title="Server version" hidden></span>
+  <select id="project" aria-label="Project"></select>
+  <button id="settings-button" type="button" class="quiet">Settings</button>
+  <button id="new-project" type="button" class="quiet">New project</button>
+</header>
+
+<main>
+  <section id="list-pane">
+    <div class="toolbar">
+      <div class="row">
+        <input id="search" type="search" placeholder="Search issues" aria-label="Search issues">
+        <select id="label-filter" aria-label="Label filter"></select>
+        <select id="epic-filter" aria-label="Epic filter"></select>
+        <select id="sort" aria-label="Sort"></select>
+      </div>
+      <div class="row spread">
+        <div id="statuses" class="chips" role="group" aria-label="Status filter"></div>
+        <div id="layout" class="chips" role="group" aria-label="View"></div>
+      </div>
+    </div>
+
+    <form id="new-issue" class="new-item">
+      <div class="row">
+        <input name="title" placeholder="New issue title" aria-label="New issue title" required>
+        <button type="submit">Add</button>
+      </div>
+      <div class="row extra">
+        <input name="labels" placeholder="Labels, comma-separated (optional)" aria-label="Labels">
+        <select name="kind" aria-label="Kind" title="Kind"></select>
+        <select name="epic" aria-label="Epic" title="Epic"></select>
+      </div>
+      <textarea name="body" rows="4" placeholder="Description (optional, Ctrl+Enter to add)" aria-label="Description"></textarea>
+    </form>
+
+    <ul id="issues" class="issues"></ul>
+    <p id="empty" class="muted" hidden>No issues match.</p>
+    <div id="stats" class="stats"></div>
+  </section>
+
+  <section id="detail-pane">
+    <p id="no-issue" class="muted">Select an issue.</p>
+
+    <article id="issue" hidden>
+      <div class="issue-head">
+        <a id="back" class="back" href="#/">← Issues</a>
+        <span id="issue-ref" class="ref"></span>
+        <button id="issue-edit-button" type="button" class="quiet small">Edit</button>
+        <button id="issue-copy-button" type="button" class="quiet small" title="Copy title and description as markdown">Copy</button>
+        <select id="issue-status" aria-label="Status"></select>
+        <a class="close" href="#/" aria-label="Close" title="Close (Esc)">×</a>
+      </div>
+      <h1 id="issue-title"></h1>
+      <input id="issue-title-field" class="title-field" form="issue-edit" name="title" aria-label="Title" hidden>
+      <p id="issue-meta" class="muted small"></p>
+      <input id="issue-labels" placeholder="Labels, comma-separated" aria-label="Labels">
+      <div class="issue-epic">
+        <label for="issue-kind" class="small muted">Kind</label>
+        <select id="issue-kind"></select>
+        <span id="issue-epic" class="issue-epic" hidden>
+          <label for="issue-epic-select" class="small muted">Epic</label>
+          <select id="issue-epic-select"></select>
+          <a id="issue-epic-link" class="small" hidden></a>
+        </span>
+      </div>
+      <div id="issue-progress" class="issue-progress" hidden></div>
+      <div id="issue-body" class="body md"></div>
+      <form id="issue-edit" class="issue-edit" hidden>
+        <textarea name="body" rows="12" placeholder="Description, in markdown (Ctrl+Enter to save, Esc to cancel)" aria-label="Description"></textarea>
+        <div class="row end">
+          <span id="issue-edit-error" class="error small" role="alert" hidden></span>
+          <button id="issue-edit-cancel" type="button" class="quiet">Cancel</button>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+      <div id="issue-children" hidden>
+        <div class="children-head">
+          <h2>Children</h2>
+          <div id="child-statuses" class="chips" role="group" aria-label="Children status filter"></div>
+        </div>
+        <ul id="children" class="issues"></ul>
+      </div>
+      <h2>Comments</h2>
+      <ol id="comments" class="comments"></ol>
+      <form id="new-comment" class="new-comment">
+        <textarea name="body" rows="3" placeholder="Add a comment (Ctrl+Enter to post)" aria-label="Comment" required></textarea>
+        <div class="row">
+          <input name="author" placeholder="Author" aria-label="Author">
+          <button type="submit">Comment</button>
+        </div>
+      </form>
+    </article>
+
+    <article id="settings" hidden>
+      <div class="issue-head">
+        <a id="settings-back" class="back" href="#/">← Issues</a>
+        <span id="settings-key" class="ref"></span>
+        <a class="close" href="#/" aria-label="Close" title="Close (Esc)">×</a>
+      </div>
+      <h1 id="settings-name"></h1>
+      <p id="settings-description" class="muted"></p>
+      <form id="settings-form" class="settings-form">
+        <label class="wide">Description
+          <input name="description" placeholder="Short summary of this project">
+        </label>
+        <label>Kind <select name="kind"></select></label>
+        <label>Glossary mode <select name="glossary"></select></label>
+        <label>ADR mode <select name="adrs"></select></label>
+        <label class="wide">Notes
+          <textarea name="notes" rows="6" placeholder="Repository conventions and workflow notes"></textarea>
+        </label>
+        <div class="row end wide">
+          <span id="settings-error" class="error small" role="alert" hidden></span>
+          <span id="settings-saved" class="muted small" hidden>Saved.</span>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+      <h2>Decision records</h2>
+      <p id="adrs-hint" class="muted" hidden></p>
+      <form id="new-adr" class="new-item">
+        <div class="row">
+          <input name="title" placeholder="New ADR title" aria-label="New ADR title" required>
+          <button type="submit">Add</button>
+        </div>
+        <textarea name="body" rows="6" placeholder="Context, decision and consequences (optional, Ctrl+Enter to add)" aria-label="ADR text"></textarea>
+      </form>
+      <ul id="adrs" class="issues"></ul>
+      <section class="danger">
+        <h2>Delete project</h2>
+        <p class="muted">Deletes the project with all its issues, comments and ADRs. This can't be undone.</p>
+        <div class="row">
+          <button id="delete-project" type="button" class="danger">Delete project…</button>
+          <span id="delete-error" class="error small" role="alert" hidden></span>
+        </div>
+      </section>
+    </article>
+
+    <article id="adr" hidden>
+      <div class="issue-head">
+        <a id="adr-back" class="back always" href="#/">← Settings</a>
+        <span id="adr-ref" class="ref"></span>
+        <button id="adr-edit-button" type="button" class="quiet small">Edit</button>
+        <select id="adr-status" aria-label="ADR status"></select>
+        <a class="close" href="#/" aria-label="Close" title="Close (Esc)">×</a>
+      </div>
+      <h1 id="adr-title"></h1>
+      <input id="adr-title-field" class="title-field" form="adr-edit" name="title" aria-label="ADR title" hidden>
+      <p id="adr-meta" class="muted small"></p>
+      <div id="adr-body" class="body md"></div>
+      <form id="adr-edit" class="issue-edit" hidden>
+        <textarea name="body" rows="12" placeholder="Context, decision and consequences (Ctrl+Enter to save, Esc to cancel)" aria-label="ADR text"></textarea>
+        <div class="row end">
+          <span id="adr-edit-error" class="error small" role="alert" hidden></span>
+          <button id="adr-edit-cancel" type="button" class="quiet">Cancel</button>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+    </article>
+  </section>
+</main>
+
+<footer id="sessions-pane" hidden>
+  <button id="sessions-toggle" type="button" aria-expanded="true" aria-controls="sessions"></button>
+  <ul id="sessions" class="sessions" aria-label="Sessions"></ul>
+</footer>
+
+<dialog id="issue-modal" tabindex="-1" aria-label="Issue"></dialog>
+
+<dialog id="project-dialog">
+  <form id="project-form" method="dialog">
+    <h2>New project</h2>
+    <label>Key <input name="key" placeholder="ET" required pattern="[A-Za-z][A-Za-z0-9]{1,9}"></label>
+    <label>Name <input name="name" required></label>
+    <label>Description <input name="description"></label>
+    <label>Kind <select name="kind"></select></label>
+    <div class="row end">
+      <button type="button" class="quiet" id="project-cancel">Cancel</button>
+      <button type="submit" value="create">Create</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="delete-dialog">
+  <form id="delete-form" method="dialog">
+    <h2>Delete <span id="delete-key"></span>?</h2>
+    <p id="delete-summary"></p>
+    <label>Type the project's key to confirm <input name="key" autocomplete="off" spellcheck="false" required></label>
+    <div class="row end">
+      <button type="button" class="quiet" id="delete-cancel">Cancel</button>
+      <button type="submit" class="danger" disabled>Delete</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

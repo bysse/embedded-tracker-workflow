@@ -1,0 +1,21 @@
+{
+  "et": {
+    "SessionStart": [
+      { "type": "command", "command": "./bin/et __hook antigravity", "timeout": 5 }
+    ],
+    "PreInvocation": [
+      { "type": "command", "command": "./bin/et __hook antigravity", "timeout": 5 }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "./bin/et __hook antigravity", "timeout": 5 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "type": "command", "command": "./bin/et __hook antigravity", "timeout": 5 }
+    ]
+  }
+}

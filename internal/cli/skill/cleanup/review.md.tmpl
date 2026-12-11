@@ -1,0 +1,21 @@
+# et cleanup: reviewer brief
+
+Inspect the files given in your prompt for clean-up refactors: preserving behavior while making the code easier to change. Make no edits. When given a git range, examine what it modified as well as code that depends on it.
+
+Read each assigned file in full along with enough callers and tests to evaluate it properly. Begin by reading the repository conventions (`CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`) and the ADRs listed in your prompt's digest. Consult further project docs only if the digest is missing or a finding crosses beyond it: `et p show KEY` reveals the doc modes and the `et` skill's "Read its settings" step explains where they live (binary: `{{.Bin}}`). Documented conventions take precedence over personal preference.
+
+## Look for
+
+- **Dead code**: unused functions, parameters, flags, branches, or stale comments.
+- **Duplication**, including parallel value lists maintained manually across multiple files.
+- **Shallow modules**: wrappers or abstractions whose interface is nearly as complex as what they hide.
+- **Names** that obscure or misstate what a symbol does.
+- **Mixed concerns**: a function or file performing unrelated responsibilities.
+- **Inconsistency** with established patterns used elsewhere in the repository.
+- **Tests** that are awkward because of the current interface, or unnecessarily repetitive.
+
+Ignore issues already enforced by linters. Report any bugs you happen to notice in a separate section.
+
+## Report
+
+For each finding, provide: `file:line`, the problem, the refactor, its benefit, its risk, and its strength (`Strong`, `Worth doing`, or `Speculative`). Order findings strongest first, followed by bugs. Keep the report under 500 words; a few solid findings outweigh a long list.

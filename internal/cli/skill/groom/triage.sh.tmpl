@@ -1,0 +1,36 @@
+# et groom triage: emit one summary line per open issue in project KEY
+# (optionally filtered by LABEL), using git history alone.
+# Run from the repository root: bash triage.sh KEY [LABEL]
+et={{.Bin}}
+key=$1
+for ref in $($et i ls "$key" ${2:+-l "$2"} | awk 'NR>1 {print $1}'); do
+  show=$($et i show "$ref")
+  created=$(printf '%s\n' "$show" | sed -n '2s/.*created: \([0-9-]* [0-9:]*\).*/\1/p')
+  # Extract file paths from the agents field and the body's Files section.
+  notes=$(printf '%s\n' "$show" | awk '
+    /^--- agents$/ {a=1; next}  a && /^--- / {a=0}
+    /^## *Files/ || /\*\*Files\*\*/ {f=1; print; next}
+    f && (/^## / || /^- \*\*/ || /^--- /) {f=0}
+    a || f')
+  sha=$(printf '%s\n' "$notes" | sed -n 's/.*groomed: *\([0-9a-f]\{7,40\}\).*/\1/p' | head -1)
+  if [ -n "$sha" ]; then range=("$sha..HEAD"); else range=(--since="$created"); fi
+  # Find commits in HEAD whose message mentions ref (legacy history) or whose
+  # hash appears in issue comments.
+  named=$({
+    git log --format=%h -E --grep="$ref([^0-9]|\$)"
+    printf '%s\n' "$show" | awk '/^--- agents$/ {c=0; next} /^--- .+ at [0-9]{4}-/ {c=1; next} c' |
+      grep -oE '\b[0-9a-f]{7,40}\b' | while read -r h; do
+        c=$(git rev-parse -q --verify "$h^{commit}" 2>/dev/null) &&
+          git merge-base --is-ancestor "$c" HEAD && git rev-parse --short "$c"
+      done
+  } | awk '!seen[$0]++' | paste -sd, -)
+  have=(); gone=()
+  for p in $(printf '%s\n' "$notes" | grep -oE '[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)+|[A-Za-z0-9_-]+\.[a-z]{1,5}\b' | sort -u); do
+    if [ -e "$p" ]; then have+=("$p")
+    elif m=$(git ls-files "*/$p" | head -1) && [ -n "$m" ]; then have+=("$m")
+    else gone+=("$p"); fi
+  done
+  touched=?
+  [ ${#have[@]} -gt 0 ] && touched=$(git log --oneline "${range[@]}" -- "${have[@]}" | wc -l)
+  echo "$ref named=[$named] since=${sha:-$created} files=${#have[@]} touched=$touched gone=[${gone[*]}]"
+done

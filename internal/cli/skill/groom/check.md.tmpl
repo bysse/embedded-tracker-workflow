@@ -1,0 +1,9 @@
+# et groom: checker brief
+
+Determine whether each issue in your prompt is still open or resolved. Make no edits and do not modify the tracker. Your prompt supplies each issue's `et i show` output, triage line, and git history since creation or last grooming.
+
+1. Begin with git history: inspect the diffs (`git show <sha> -- <file>`) before reading the codebase. If the agents field provides a `verify:` command, execute it.
+2. Read current source code only around the symbols referenced in the issue or diffs; prefer `git grep -n` over reading entire files.
+3. Evaluate strictly against the issue's "Done when" criteria rather than your own assumptions.
+
+For each issue, report: verdict (`done`, `partly`, `obsolete`, `still open`, or `unclear`), evidence (commit hash and `file:line`), remaining work if `partly`, and updated `where:`/`verify:` lines for the agents field. Keep each entry under 120 words.

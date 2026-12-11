@@ -1,0 +1,61 @@
+---
+name: dispatch
+description: Work through a project's open et issues (or one label's, or one epic's children) with parallel subagents, then review their branches and merge them back.
+disable-model-invocation: true
+---
+
+# et dispatch
+
+Work through a repository's open et issues in **batches** of parallel implementers, each operating in its own worktree and branch with an independent reviewer per branch. You plan batches, decide on reviews, and merge completed work into the **home branch** (the branch checked out at the start), keeping checks green throughout.
+
+The `et` skill documents the tracker commands and how to locate the project (binary: `{{.Bin}}`). Point subagents to their brief files rather than reading them into your own context. {{if eq .Agent "claude" -}}
+Subagents run on the session's model at reduced effort: implementers use `effort: "medium"`, reviewers use `effort: "low"`.
+{{- else -}}
+Implementers run on the session's model; reviewers use a lighter model: {{.Low}}.
+{{- end}}
+
+## 1. Prepare
+
+- Record the **home branch**: `git branch --show-current`.
+- Ensure the working tree is clean aside from agent worktrees; if not, ask the user before proceeding.
+- Locate the repository's checks (justfile, Makefile, package.json, CI config) and run them. If the baseline fails, stop and report: a red baseline makes branch reviews ambiguous.
+- Read the project's settings once (`et` skill): its notes, glossary, and list of ADRs. Every subagent prompt below includes the **digest** for its lane—the project's notes, relevant glossary terms, and ADRs touching that lane (ref or path, plus title)—so subagents do not each reread everything.
+
+## 2. Plan a batch
+
+- Fetch candidate issues via `et i ls KEY`, `et i ls KEY -l LABEL` for `{{.Slash}}dispatch LABEL`, or `et i ls KEY --epic REF` for `{{.Slash}}dispatch REF` (where `REF` is an epic in this project or in an epic project such as `EPIC-N`, returning its children in this project). Any children in other projects belong to other repositories: report how many (`et i ls --epic REF`) and leave them untouched. If invoked with no argument while labeled open issues exist, ask once whether to run one label or all. Then inspect each candidate with `et i show`.
+- Epics themselves are never work items in any mode: skip any issue whose `et i show` output has `kind: epic`; only their children are dispatched. Also set aside issues in `in_progress` or `review`, issues blocked on a user decision, or issues requiring capabilities this environment lacks.
+- Determine each remaining issue's **lane**—the set of files it will modify—by inspecting the codebase.
+- Lanes within a batch must never overlap: assign issues sharing a file to the same implementer, or defer one to a later batch. Shared append targets (such as README or usage text) count as overlaps.
+- An interface change (function signature, type, CLI flag) affects lanes that call or reference it even if file paths are disjoint: schedule it in an earlier batch or assign it to the same implementer as its callers.
+- Cap each batch at 4 implementers. Share the batch plan briefly with the user and proceed.
+
+## 3. Dispatch implementers
+
+{{if eq .Agent "claude" -}}
+Launch the batch in a single message, each with `isolation: "worktree"` and `effort: "medium"`. Pass each implementer: "Follow `{{.Dir}}/implement.md`", the issue refs, the home branch's `HEAD` as base, a branch name (`<ref>-<slug>`), its lane and the files owned by others, the digest, the check commands, and this session's commit attribution lines.
+{{- else -}}
+Create a worktree for each implementer first: once per repository, run `grep -qx /.worktrees/ .git/info/exclude || echo /.worktrees/ >> .git/info/exclude`, then `git worktree add .worktrees/<branch> -b <branch> <base>` using the home branch's `HEAD` as base and `<ref>-<slug>` as the branch name. Launch the batch in one turn. Pass each implementer: "Follow `{{.Dir}}/implement.md`", the worktree's absolute path, the issue refs, base, branch, its lane and files owned by others, the digest, the check commands, and this session's commit attribution lines.
+{{- end}}
+
+## 4. Review and merge, one branch at a time
+
+Process each implementer as soon as it reports completion.
+
+1. **Review**: start a reviewer subagent with no worktree, {{.Low}}: "Follow `{{.Dir}}/review.md`", plus refs, base, branch, lane, and digest. It replies with `MERGE` or `FIX FIRST`. For small diffs (under roughly 40 changed lines, green checks, and no ADR-governed files), review `git diff` yourself instead.
+2. **Decide**: you have final authority. Send blockers you agree with back to the implementer via {{if eq .Agent "claude"}}SendMessage{{else}}send_message{{end}} and re-review once fixed. File worthwhile non-blocking suggestions as follow-ups.
+3. **Merge**: squash-merge single-issue branches, or cherry-pick one commit per issue.
+4. **Check**: run the full check suite after every merge and resolve any breakage yourself in a small commit (never citing refs in the commit message).
+5. **Close**: run `et i done REF... --commit <merged hash> -a {{.Agent}}` to comment the commit hash on each issue and mark it done (or `et i review` with the same flags when "Done when" requires human verification).
+6. **Clean up** only artifacts created by this run: the worktree (`git worktree remove`), the named branch{{- if eq .Agent "claude"}} and its `worktree-agent-*` branch{{- end}} (`git branch -D`, because squashes are not ancestors), and any scratch files. Leave the user's own worktrees untouched.
+
+A branch you stop pursuing becomes an **abandoned branch**: preserve its worktree and branches for the user, and comment on its issues explaining why and where the work lives.
+
+## 5. Next batch, then report
+
+Build the next batch from remaining issues, including newly filed follow-ups. Once no dispatchable issues remain, report: merged commits per issue, issues set aside and why, follow-ups filed, any abandoned branches (path and reason), review findings overridden, and anything left unverified.
+
+## Gotchas
+
+- Agent worktrees live under `{{if eq .Agent "claude"}}.claude/worktrees/{{else}}.worktrees/{{end}}`, so directory-scanning tools (`gofmt -l .`) will see in-progress code. Restrict checks to tracked files only.
+- If `et` stops responding, inform the user once, save pending comments to a file, and post them once it recovers.

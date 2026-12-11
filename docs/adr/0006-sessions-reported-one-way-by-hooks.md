@@ -1,0 +1,5 @@
+# Sessions report themselves one way, through a hooks plugin
+
+The web UI displays live coding agent sessions, and collecting that state must add neither agent turns nor manual setup. Having skills report status would consume turns and miss sessions that never invoke a skill. Instead, `et install` installs session hooks inside each agent's `et` plugin in the skills directory (per ADR 0008), which Claude Code loads automatically and sandboxes share. Hooks invoke `et __hook` to post lifecycle events and always exit `0` with no stdout (in Antigravity, where hooks must emit JSON, `et __hook antigravity` prints `{}` and only hooks non-gating events), ensuring the tracker cannot block or steer a session. There is intentionally no return channel: the UI is strictly read-only. Sessions are kept solely in server memory rather than SQLite because their value is purely ephemeral.
+
+The trade-offs are that hooks fire around tool calls, any client permitted by the allowlist (ADR 0002) can submit arbitrary session events, and server restarts clear active sessions until their next hook event arrives.

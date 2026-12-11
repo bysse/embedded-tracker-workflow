@@ -1,0 +1,3 @@
+# One project per repository, named after its origin remote
+
+Agents locate a repository's tracker project automatically by name, so that name must stay invariant across checkouts. Directory names vary—agents commonly operate inside git worktrees or sandbox mounts such as `agent-a4fe...` or `embedded-tracker-eb003eeb`. Each git repository therefore maps to a single project named after its `origin` remote (falling back to the main checkout directory name via `git rev-parse --git-common-dir` when no remote exists). Splitting one repository across multiple projects or naming projects after feature branches would break automatic project resolution.

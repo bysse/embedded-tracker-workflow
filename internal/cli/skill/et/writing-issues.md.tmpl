@@ -1,0 +1,14 @@
+# Writing et issues
+
+Write each issue so a fresh agent can implement it without asking clarifying questions—for example via `{{.Slash}}dispatch`.
+
+The title rules and body sections are defined in the `et` skill's "Filing issues" step. Beyond those: list explicit steps in "What to do" only for mechanical edits; a refactor is done when there is "no behaviour change; existing tests pass unchanged". Split larger work into smaller issues, placing preparatory refactors first with subsequent changes depending on them.
+
+## Filing
+
+1. Check for duplicates (`et i ls KEY -a -q "<keyword>"`); comment on an existing issue instead of duplicating it.
+2. When the user is present, present the planned list (title, depends on, files) and file after they approve. A subagent files directly and reports the created refs.
+3. File in dependency order so every "Depends on" cites a real ref, passing `-l LABEL` when the effort uses a label and `--epic KEY-N` when it belongs to an epic (in the same project or an epic project; see the `et` skill), with the body on stdin:
+   `et i add KEY "Title" -b - <<'EOF' ... EOF`.
+   When already known, populate the agents field (`et` skill) in the same command:
+   `--agents $'where: store.go UpdateIssue\nverify: go test ./internal/store -run TestX'`.

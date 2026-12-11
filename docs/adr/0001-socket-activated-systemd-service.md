@@ -1,0 +1,3 @@
+# Run the server as a socket-activated systemd user service
+
+Sandboxed containers reach the tracker over its unix socket bind-mounted into each sandbox. If the server process itself created and unlinked the socket, every restart or upgrade would recreate the inode and sever active bind mounts inside running sandboxes. Instead, `et install service` installs an `embedded-tracker.socket` unit that owns both the unix socket and the TCP listener and activates `embedded-tracker.service` on demand; `et serve` inherits its listeners from systemd via `LISTEN_FDS` rather than binding them directly. The trade-off is a hard dependency on systemd for the installed setup (requiring systemd to be enabled on WSL2), while standalone `et serve` remains available for development.
