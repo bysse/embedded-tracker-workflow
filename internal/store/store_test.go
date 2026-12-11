@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"os"
@@ -45,11 +44,15 @@ func mustIssue(t *testing.T, s *Store, key, title, body string, labels []string)
 	return is
 }
 
-func checkValues(t *testing.T, schema, col string) []string {
+func checkValues(t *testing.T, schema, table, col string) []string {
 	t.Helper()
-	m := regexp.MustCompile(`CHECK \(` + col + ` IN \(([^)]*)\)\)`).FindStringSubmatch(schema)
+	tbl := regexp.MustCompile(`(?s)CREATE TABLE ` + table + ` \((.*?)\n\);`).FindStringSubmatch(schema)
+	if tbl == nil {
+		t.Fatalf("CREATE TABLE %s not found in schema", table)
+	}
+	m := regexp.MustCompile(`CHECK \(` + col + ` IN \(([^)]*)\)\)`).FindStringSubmatch(tbl[1])
 	if m == nil {
-		t.Fatalf("CHECK (%s IN ...) not found in schema", col)
+		t.Fatalf("CHECK (%s IN ...) not found in table %s", col, table)
 	}
 	var got []string
 	for _, q := range regexp.MustCompile(`'([^']*)'`).FindAllStringSubmatch(m[1], -1) {
@@ -222,26 +225,20 @@ func TestProjectDocModes(t *testing.T) {
 	}
 }
 
-func TestMigrateV1(t *testing.T) {
+func TestMigrateIdempotent(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "t.db")
-	db, err := sql.Open("sqlite", dsn(path))
+
+	s, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, q := range []string{
-		migrations[0],
-		`PRAGMA user_version = 1`,
-		`INSERT INTO projects (key, name, description, created_at) VALUES ('ET', 'Tracker', 'd', '2026-01-02T03:04:05Z')`,
-	} {
-		if _, err := db.Exec(q); err != nil {
-			db.Close()
-			t.Fatal(err)
-		}
+	if _, err := s.CreateProject(ctx, Project{Key: "ET", Name: "Tracker", Description: "d"}); err != nil {
+		t.Fatal(err)
 	}
-	db.Close()
+	s.Close()
 
-	s, err := Open(path)
+	s, err = Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,16 +250,11 @@ func TestMigrateV1(t *testing.T) {
 	}
 	p, err := s.GetProject(ctx, "ET")
 	if err != nil || p.Name != "Tracker" || p.Description != "d" || p.Glossary != "" || p.ADRs != "" || p.Notes != "" {
-		t.Fatalf("migrated project: %+v, %v", p, err)
+		t.Fatalf("reopened project: %+v, %v", p, err)
 	}
-	if _, err := s.UpdateProject(ctx, "ET", ProjectPatch{Glossary: ptr("off")}); err != nil {
-		t.Errorf("set after migration: %v", err)
-	}
-	if a, err := s.CreateADR(ctx, "ET", "First decision", "", ""); err != nil || a.Ref != "ET-ADR-1" {
-		t.Errorf("ADR after migration: %+v, %v", a, err)
-	}
-	if is, err := s.CreateIssueWith(ctx, "ET", NewIssue{Title: "Labelled", Labels: []string{"ui"}}); err != nil || !slices.Equal(is.Labels, []string{"ui"}) {
-		t.Errorf("labelled issue after migration: %+v, %v", is, err)
+	epic, err := s.GetProject(ctx, "EPIC")
+	if err != nil || epic.Kind != EpicKind {
+		t.Fatalf("seeded EPIC project: %+v, %v", epic, err)
 	}
 }
 
@@ -444,7 +436,7 @@ func TestADRs(t *testing.T) {
 }
 
 func TestSchemaADRStatuses(t *testing.T) {
-	if got := checkValues(t, migrations[2], "status"); !slices.Equal(got, ADRStatuses) {
+	if got := checkValues(t, migrations[0], "adrs", "status"); !slices.Equal(got, ADRStatuses) {
 		t.Errorf("schema CHECK ADR statuses = %q, ADRStatuses = %q", got, ADRStatuses)
 	}
 }
@@ -701,54 +693,15 @@ func TestBadTimestampIsReported(t *testing.T) {
 	}
 }
 
-func TestMigrate008(t *testing.T) {
-	ctx := context.Background()
-	const at = `'2026-01-02T03:04:05Z'`
-	s := openAt(t, 7,
-		`INSERT INTO projects (key, name, created_at) VALUES ('ET', 'Tracker', `+at+`)`,
-		`INSERT INTO issues (id, project_id, number, title, status, agents, created_at, updated_at, started_at)
-		 SELECT 10, id, 1, 'Launch', 'in_progress', 'where: x', `+at+`, `+at+`, `+at+` FROM projects WHERE key = 'EPIC'`,
-		`INSERT INTO issues (id, project_id, number, title, epic_id, created_at, updated_at)
-		 SELECT 11, id, 1, 'Child', 10, `+at+`, `+at+` FROM projects WHERE key = 'ET'`,
-		`INSERT INTO comments (issue_id, author, body, created_at) VALUES (11, 'me', 'hi', `+at+`)`,
-		`INSERT INTO issue_labels (issue_id, label) VALUES (11, 'ui')`)
-
-	is, err := s.GetIssue(ctx, "ET-1")
-	if err != nil || is.Epic != "EPIC-1" || !slices.Equal(is.Labels, []string{"ui"}) ||
-		len(is.Comments) != 1 || is.Comments[0].Body != "hi" {
-		t.Fatalf("ET-1 after migration: %+v, %v", is, err)
-	}
-	ep, err := s.GetIssue(ctx, "EPIC-1")
-	if err != nil || ep.Agents != "where: x" || ep.StartedAt == nil || len(ep.Children) != 1 {
-		t.Fatalf("EPIC-1 after migration: %+v, %v", ep, err)
-	}
-	if is, err := s.UpdateIssue(ctx, "ET-1", IssuePatch{Status: ptr("review")}); err != nil || is.Status != "review" || is.FinishedAt != nil {
-		t.Errorf("set review: %+v, %v", is, err)
-	}
-	if ep, err := s.GetIssue(ctx, "EPIC-1"); err != nil || ep.Progress.Done != 0 || ep.Progress.Total != 1 {
-		t.Errorf("review child counted as done: %+v, %v", ep, err)
-	}
-	if _, err := s.db.Exec(`UPDATE issues SET status = 'wat'`); err == nil {
-		t.Error("schema accepted status 'wat'")
-	}
-	if _, err := s.db.Exec(`DELETE FROM issues WHERE id = 11`); err != nil {
-		t.Fatal(err)
-	}
-	var n int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM comments`).Scan(&n); err != nil || n != 0 {
-		t.Errorf("comments left after delete: %d, %v", n, err)
-	}
-}
-
 func TestSchemaStatuses(t *testing.T) {
-	if got := checkValues(t, migrations[7], "status"); !slices.Equal(got, Statuses) {
+	if got := checkValues(t, migrations[0], "issues", "status"); !slices.Equal(got, Statuses) {
 		t.Errorf("schema CHECK statuses = %q, Statuses = %q", got, Statuses)
 	}
 }
 
 func TestSchemaModes(t *testing.T) {
 	for col, modes := range map[string][]string{"glossary": GlossaryModes, "adrs": ADRModes} {
-		if got, want := checkValues(t, migrations[1], col), append([]string{""}, modes...); !slices.Equal(got, want) {
+		if got, want := checkValues(t, migrations[0], "projects", col), append([]string{""}, modes...); !slices.Equal(got, want) {
 			t.Errorf("schema CHECK %s = %q, want %q", col, got, want)
 		}
 	}

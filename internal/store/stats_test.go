@@ -2,10 +2,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 )
@@ -53,53 +50,6 @@ func TestIssueStartedFinished(t *testing.T) {
 	check("reopen", set(5, "open"), 1, -1)
 	check("restart keeps the first start", set(6, "in_progress"), 1, -1)
 	check("done again", set(7, "done"), 1, 7)
-}
-
-func TestMigrateV4(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "t.db")
-	db, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	qs := append([]string{}, migrations[:4]...)
-	qs = append(qs,
-		`PRAGMA user_version = 4`,
-		`INSERT INTO projects (id, key, name, created_at) VALUES (1, 'ET', 'Tracker', '2026-01-01T00:00:00Z')`,
-		`INSERT INTO issues (project_id, number, title, status, created_at, updated_at) VALUES
-			(1, 1, 'a', 'done', '2026-01-01T00:00:00Z', '2026-01-05T00:00:00Z'),
-			(1, 2, 'b', 'in_progress', '2026-01-01T00:00:00Z', '2026-01-06T00:00:00Z')`)
-	for _, q := range qs {
-		if _, err := db.Exec(q); err != nil {
-			db.Close()
-			t.Fatal(err)
-		}
-	}
-	db.Close()
-
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-
-	is, err := s.ListIssues(ctx, "ET", IssueFilter{})
-	if err != nil || len(is) != 2 {
-		t.Fatalf("ListIssues = %v, %v", is, err)
-	}
-	if f := is[0].FinishedAt; f == nil || !f.Equal(time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)) {
-		t.Errorf("done issue finished_at = %v", f)
-	}
-	if is[1].FinishedAt != nil || is[1].StartedAt != nil {
-		t.Errorf("active issue = %+v, want no timestamps", is[1])
-	}
-}
-
-func TestSchemaFinishedStatuses(t *testing.T) {
-	want := "status IN ('" + strings.Join(FinishedStatuses, "', '") + "')"
-	if !strings.Contains(migrations[4], want) {
-		t.Errorf("migration 005 lacks %q", want)
-	}
 }
 
 func TestStats(t *testing.T) {

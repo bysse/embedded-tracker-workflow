@@ -2,10 +2,7 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -28,7 +25,7 @@ func childRefs(cs []*Child) []string {
 }
 
 func TestSchemaProjectKinds(t *testing.T) {
-	if got := checkValues(t, migrations[6], "kind"); !slices.Equal(got, ProjectKinds) {
+	if got := checkValues(t, migrations[0], "projects", "kind"); !slices.Equal(got, ProjectKinds) {
 		t.Errorf("schema CHECK kind = %q, ProjectKinds = %q", got, ProjectKinds)
 	}
 }
@@ -218,62 +215,8 @@ func TestDeleteEpicProjectUnlinksChildren(t *testing.T) {
 	}
 }
 
-func openAt(t *testing.T, n int, setup ...string) *Store {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "t.db")
-	db, err := sql.Open("sqlite", dsn(path))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, q := range append(append(slices.Clone(migrations[:n]), fmt.Sprintf("PRAGMA user_version = %d", n)), setup...) {
-		if _, err := db.Exec(q); err != nil {
-			db.Close()
-			t.Fatal(err)
-		}
-	}
-	db.Close()
-	s, err := Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { s.Close() })
-	return s
-}
-
-func TestMigrate007(t *testing.T) {
-	ctx := context.Background()
-	t.Run("converts EPIC", func(t *testing.T) {
-		s := openAt(t, 6,
-			`INSERT INTO projects (key, name, created_at) VALUES ('EPIC', 'Big efforts', '2026-01-02T03:04:05Z')`,
-			`INSERT INTO projects (key, name, created_at) VALUES ('ET', 'Tracker', '2026-01-02T03:04:05Z')`,
-			`INSERT INTO issues (project_id, number, title, created_at, updated_at)
-			 VALUES (1, 1, 'Launch', '2026-01-02T03:04:05Z', '2026-01-02T03:04:05Z')`)
-		ps, err := s.ListProjects(ctx)
-		if err != nil || len(ps) != 2 {
-			t.Fatalf("projects: %+v, %v", ps, err)
-		}
-		if p := ps[0]; p.Key != "EPIC" || p.Name != "Big efforts" || p.Kind != "epic" {
-			t.Errorf("EPIC = %+v", p)
-		}
-		if ps[1].Kind != "normal" {
-			t.Errorf("ET = %+v", ps[1])
-		}
-		if is, err := s.GetIssue(ctx, "EPIC-1"); err != nil || is.Title != "Launch" || is.Progress == nil {
-			t.Errorf("EPIC-1 = %+v, %v", is, err)
-		}
-	})
-	t.Run("creates EPIC", func(t *testing.T) {
-		s := openAt(t, 6,
-			`INSERT INTO projects (key, name, created_at) VALUES ('ET', 'Tracker', '2026-01-02T03:04:05Z')`)
-		p, err := s.GetProject(ctx, "EPIC")
-		if err != nil || p.Name != "Epics" || p.Kind != "epic" || p.CreatedAt.IsZero() {
-			t.Errorf("EPIC = %+v, %v", p, err)
-		}
-	})
-}
-
 func TestSchemaIssueKinds(t *testing.T) {
-	if got := checkValues(t, migrations[8], "kind"); !slices.Equal(got, IssueKinds) {
+	if got := checkValues(t, migrations[0], "issues", "kind"); !slices.Equal(got, IssueKinds) {
 		t.Errorf("schema CHECK kind = %q, IssueKinds = %q", got, IssueKinds)
 	}
 }
@@ -419,15 +362,5 @@ func TestPruneInProjectEpics(t *testing.T) {
 	is, err := s.PruneIssues(ctx, "AA", time.Hour, false)
 	if want := []string{"AA-1", "AA-2", "AA-3", "AA-4"}; err != nil || !slices.Equal(refsOf(is), want) {
 		t.Errorf("prune once finished = %q, %v; want %q", refsOf(is), err, want)
-	}
-}
-
-func TestMigrate009(t *testing.T) {
-	s := openAt(t, 8,
-		`INSERT INTO projects (key, name, created_at) VALUES ('ET', 'Tracker', '2026-01-02T03:04:05Z')`,
-		`INSERT INTO issues (project_id, number, title, created_at, updated_at)
-		 VALUES ((SELECT id FROM projects WHERE key = 'ET'), 1, 'old', '2026-01-02T03:04:05Z', '2026-01-02T03:04:05Z')`)
-	if is, err := s.GetIssue(context.Background(), "ET-1"); err != nil || is.Kind != "normal" || is.Progress != nil {
-		t.Errorf("ET-1 = %+v, %v", is, err)
 	}
 }
