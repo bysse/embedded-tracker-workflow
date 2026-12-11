@@ -496,8 +496,16 @@ async function loadIssues() {
 
   const { field, desc } = SORTS[sort];
   if (field) issues.sort((a, b) => (Date.parse(a[field]) - Date.parse(b[field])) * (desc ? -1 : 1));
+  const epicIssues = issues.filter((i) => i.kind === "epic");
+  const normalIssues = issues.filter((i) => i.kind !== "epic");
+  const render = mode === "cards" ? issueCard : issueRow;
+  const items = epicIssues.map(render);
+  if (mode !== "cards" && epicIssues.length && normalIssues.length) {
+    items.push(el("li", { class: "epic-divider", role: "separator", "aria-hidden": "true" }));
+  }
+  items.push(...normalIssues.map(render));
   $("issues").className = `issues ${mode}`;
-  $("issues").replaceChildren(...issues.map(mode === "cards" ? issueCard : issueRow));
+  $("issues").replaceChildren(...items);
   $("empty").hidden = issues.length > 0;
   markSelected();
   markSessions();
@@ -518,6 +526,7 @@ function progressBar(p) {
 }
 
 const epicProgress = (i) => (i.progress ? [progressBar(i.progress)] : []);
+const epicPill = (i) => (i.kind === "epic" ? [el("span", { class: "epic-pill", title: "Epic" }, "◆ epic")] : []);
 
 function sortTime(i) {
   const { field } = SORTS[state.sort];
@@ -527,14 +536,15 @@ function sortTime(i) {
 }
 
 function issueRow(i) {
-  const sub = [...epicProgress(i), ...labelTags(i), ...sortTime(i)];
+  const isEpic = i.kind === "epic";
+  const sub = [...epicPill(i), ...epicProgress(i), ...labelTags(i), ...sortTime(i)];
   return el(
     "li",
-    { "data-ref": i.ref },
+    { "data-ref": i.ref, class: isEpic ? "epic" : "" },
     el(
       "a",
       { href: `#/${i.ref}` },
-      el("span", { class: "ref" }, i.ref),
+      el("span", { class: "ref" }, isEpic ? `◆ ${i.ref}` : i.ref),
       el("span", { class: "title" }, i.title),
       el("span", { class: `badge ${i.status}` }, statusText(i.status)),
       ...(sub.length ? [el("span", { class: "sub" }, ...sub)] : [])
@@ -543,12 +553,14 @@ function issueRow(i) {
 }
 
 function issueCard(i) {
+  const isEpic = i.kind === "epic";
   return el(
     "li",
-    { "data-ref": i.ref },
+    { "data-ref": i.ref, class: isEpic ? "epic" : "" },
     el(
       "a",
-      { href: `#/${i.ref}`, class: `card ${i.status}` },
+      { href: `#/${i.ref}`, class: `card ${i.status}${isEpic ? " epic" : ""}` },
+      ...(isEpic ? [el("span", { class: "card-head" }, ...epicPill(i))] : []),
       el("span", { class: "title" }, i.title),
       ...(i.body ? [el("span", { class: "desc" }, mdText(i.body))] : []),
       ...epicProgress(i),
